@@ -1,0 +1,370 @@
+====================================================================
+APP SPECIFICATION QUESTIONNAIRE
+====================================================================
+Fill in your answers after each ">" marker. Leave blank anything you
+are unsure about - I can suggest options. Short answers are fine.
+
+AUTO-FILL FIELDS (resolved per project, not filled by hand)
+  <project-name>  Name of the project folder this file is used in.
+  <repo-name>     Project folder name, lowercased, spaces -> hyphens
+                  (e.g. "My App" -> my-app).
+  <model>         The AI model currently in use.
+
+  A plain-text file cannot update itself. These values are resolved
+  by the assistant at the start of each session and confirmed with
+  the user before being used. Override <repo-name> manually if the
+  folder name is not a suitable repository name.
+
+PROJECT: CSS Palette Creator
+MODEL:   DeepSeek V4.1 Flash 1214
+====================================================================
+STATUS:  Answers confirmed with the assistant on 2026-12-16.
+         Full specification and build plan: PLAN.md
+====================================================================
+
+
+1. PROJECT OVERVIEW
+--------------------------------------------------------------------
+1.1 What is the app called (working title)?
+
+>CSS Palette Creator
+
+1.2 In one or two sentences, what does the app do and who is it for?
+
+>The app allows the user to create a palette of colours to theme an app with and then, create variations such as light and dark but also shift the entire palette around the colour wheel proportionally so that the key colour/s are completely different
+
+1.3 What problem does it solve, or what is the main goal?
+
+>It gives a user a contained environment and test area to produce palettes that can be applied to brands
+
+1.4 Is this a new app, or based on an existing app/screenshot/design?
+
+>As far as I know, there is no app that does this in the way I envisage
+
+
+2. PLATFORM & TECH
+--------------------------------------------------------------------
+2.1 Where should it run? (tick all that apply)
+    [*] Desktop (Windows / macOS / Linux)
+    [ ] Web browser (local server)
+    [ ] Mobile (Android / iOS)
+    [ ] Command line / terminal
+    [ ] Other:
+
+>Windows 10/11 first (portable EXE); macOS packaging later.
+
+2.2 Preferred language or framework (if any)?
+    (e.g. Python, JavaScript/TypeScript, React, Electron, Flutter, none)
+
+>Appropriate for a self contained EXE
+
+>Resolved: Electron + TypeScript, with a React + Vite renderer,
+>packaged by electron-builder as a portable Windows EXE. Chosen so
+>the supplied HTML/CSS house style drops in directly, Playwright can
+>drive automated E2E tests, and macOS support is available later.
+
+2.3 Any required dependencies, libraries, or versions?
+
+>Electron, React, TypeScript, Vite, electron-builder (portable target),
+>Playwright (E2E), Vitest (unit tests for colour maths/export). All are
+>free/open-source and bundled into the app; no runtime downloads.
+
+2.4 Should it work fully offline on my machine?
+
+>It should be fully useable offline
+
+>Resolved: fully offline. No network requests, remote fonts, CDNs,
+>telemetry, auto-update checks or online services.
+
+
+3. FEATURES & BEHAVIOUR
+--------------------------------------------------------------------
+3.1 List the core features, most important first (numbered).
+
+>1. Allow users to create a palette from scratch by presenting a demo page with swatches linked to standard window widgets and features.
+
+2. Give a facility to randomise the palette with types of colour conventions like analogous, monochromatic, split-complementary, triadic, and tetradic and any others that could be made available.
+
+3. Give the facility to cycle the complete palette around the colour wheel.
+
+4. Give the facility to have tabs that the user saves in-app to compare each variation of palette and optionally save out as CSS files or other useful formats.
+
+
+5. Give the facility to name an overall theme and also each variation individually'
+
+3.2
+
+>Resolved in PLAN.md: palettes use 12 semantic colour roles; the demo
+>is a rich mock desktop (app window + dialog with standard widgets);
+>variations are a master Base plus automatically derived Light and Dark
+>tabs, plus custom tabs; export is one CSS custom-property file per
+>variation.
+
+3.3 What are the nice-to-have features for later?
+
+>Lock individual swatches against randomise/shift; additional export
+>formats (JSON tokens, SCSS/LESS, Tailwind); macOS signed/notarised
+>build; optional JSON project export shortcut; extra preview themes.
+
+3.4 What is explicitly out of scope (things it must NOT do)?
+
+>No online accounts, cloud sync, collaboration, telemetry, ads,
+>auto-updaters or network dependencies. No image/logo generation,
+>print/CMYK workflow, or live editing of third-party apps. No mobile
+>or web-server build in v1.
+
+3.5 Any edge cases or error handling that matter to you?
+
+>Invalid hex input is rejected inline; duplicate variation names are
+>made unique for export filenames; Base cannot be deleted; deleting the
+>active variation selects a neighbour; export to a missing/read-only
+>folder shows a clear error; a corrupt autosave falls back to defaults
+>with a visible warning; edits to an auto Light/Dark tab detach it into
+>a custom tab.
+
+
+4. DATA & STORAGE
+--------------------------------------------------------------------
+4.1 What data does the app create or manage?
+
+> Creates CSS or other appropriate colour files.
+
+4.2 Where should data be stored?
+    [*] Local files (JSON/CSV/SQLite/etc.)
+    [ ] Local database
+    [ ] Browser storage
+    [ ] No storage needed
+    [ ] Other:
+
+>Resolved: autosave to the OS app-data folder (%APPDATA% on Windows,
+>Application Support on macOS) as JSON, plus explicit Save/Open of a
+>single project.json file via native dialogs.
+
+4.3 Does any data need importing/exporting? What format?
+
+> CSS or other appropriate colour files to be exported.
+
+>Resolved: export one .css file per selected variation containing
+>:root CSS custom properties. Projects save/open as JSON. Other export
+>formats are nice-to-have for later.
+
+4.4 Any sample data, files, or assets to include?
+
+>A built-in starter theme ("Jupiter") based on the supplied house-style
+>palette so the app opens with a working palette, plus the supplied
+>style sheets, Montserrat fonts and logo.
+
+
+5. USER INTERFACE
+--------------------------------------------------------------------
+5.1 Describe the main screen(s) and layout.
+
+> The main screen will have a set of dummy windows widgets to show the colours applied from a set of swatches, also displayed.
+
+>Resolved: house-style app shell (58 px header with logo/wordmark and
+>actions; workspace; 26 px status footer). Left column: Palette role
+>swatches/hex editors, Randomise panel, Wheel Shift panel. Right
+>column: variation tab bar, rich mock desktop preview, Compare toggle,
+>Export CSS. A Compare view shows variation mini-previews side by side.
+
+5.2 Any style, theme, colours, or branding preferences?
+
+> There are two themes supplied as CSS in the \style directory
+
+>Resolved: the app chrome uses the supplied Jupiter Dark/Light CSS via
+>a persisted toggle; the preview area uses the user's palette.
+
+5.3 Any reference apps, screenshots, or examples to match?
+
+>No external reference; follow the supplied house style and the mock
+>desktop preview described in PLAN.md.
+
+5.4 Accessibility or screen-size requirements?
+
+>Must be useable on 1920x1080 screens as a minimum
+
+>Resolved: designed for 1920x1080 and above (default window 1600x1000,
+>resizable; no horizontal page scroll at 1920x1080); visible focus
+>states, semantic buttons/labels, WCAG AA text contrast targets for
+>generated light/dark palettes where achievable.
+
+
+6. INTEGRATIONS & ACCOUNTS
+--------------------------------------------------------------------
+6.1 Does it need internet access or external APIs? Which ones?
+
+>None. Fully offline.
+
+6.2 Does it need logins/user accounts? Local or online?
+
+>None.
+
+6.3 Any API keys, accounts, or credentials I will need from you?
+
+>None.
+
+6.4 Any notifications, emails, or scheduled tasks?
+
+>None.
+
+
+7. LOCAL BUILD & TESTING
+--------------------------------------------------------------------
+7.1 Operating system and version you will run it on?
+
+> Windows 10/11, MacOS (later)
+
+7.2 Exact steps you want for installing and running it locally?
+    (e.g. "npm install && npm run dev" or "double-click app.exe")
+
+>Portable EXE
+
+>Resolved: end user downloads/extracts the portable EXE and double-
+>clicks it; no installer, admin rights or runtime needed. Developer:
+>npm install, npm run dev, npm test, npm run test:e2e, npm run dist.
+
+7.3 How should it be tested?
+    [ ] Manual test checklist
+    [ ] Automated unit tests
+    [*] Automated end-to-end/UI tests
+    [ ] I will test myself
+    [ ] Other:
+
+>Playwright automated E2E/UI tests as ticked; supplemental Vitest unit
+>tests cover the colour maths, light/dark derivation and CSS export.
+
+7.4 Any must-pass test scenarios or acceptance criteria?
+
+>1) App launches offline and shows Base/Light/Dark tabs and preview.
+>2) Editing a role updates swatch, preview and persists across relaunch.
+>3) Each randomise convention produces a valid palette.
+>4) Wheel shift rotates all role hues proportionally; Reset restores.
+>5) Add/duplicate/rename/delete custom tabs and rename the theme.
+>6) Compare view shows variations side by side.
+>7) Export writes one valid CSS file per selected variation.
+>8) Project save/open JSON round-trips losslessly.
+>9) House dark/light toggle switches app chrome theme.
+>10) Layout is usable at 1920x1080 with no network requests.
+
+7.5 Any performance, file-size, or speed requirements?
+
+>Windows cold start under ~3 s; interaction feedback under 100 ms on a
+>typical desktop; portable EXE roughly 100-120 MB (Electron runtime
+>included); no external runtime dependencies.
+
+
+8. GITHUB & DELIVERY
+--------------------------------------------------------------------
+8.1 GitHub repository name? (defaults to <repo-name> from the project folder; override below if different)
+
+> https://github.com/sonuslucis-debug/CSS-Palette-Creator
+
+>User override: "CSS Palette Creator" (GitHub disallows spaces, so it
+>is slugged to CSS-Palette-Creator; the auto-fill default would have
+>been css-palette-creator).
+
+8.2 Repository visibility:
+    [ ] Public
+    [*] Private [Until fully tested]
+
+>
+>Resolved: private initially.
+
+8.3 Your GitHub username or organisation (for the remote URL)?
+
+> sonuslucis-debug
+
+8.4 Licence (choose one or specify):
+    [*] MIT (recommended for open sharing)
+    [ ] Apache 2.0
+    [ ] GPL 3.0
+    [ ] No licence / all rights reserved
+    [ ] Other:
+
+>MIT, copyright 2026 Sonus Lucis.
+
+8.5 Commit message style or branching preference?
+    (e.g. conventional commits, single main branch)
+
+>Resolved: Conventional Commits on a single main branch; optional
+>short-lived feature branches; releases tagged vX.Y.Z.
+
+8.6 What should the README include?
+    [*] Description and screenshots
+    [*] Install/run instructions
+    [*] Usage guide
+    [*] Licence and credits
+    [ ] Other:
+
+> Credits should include 'Sonus Lucis' for Design and App Direction and the assistant credit in the form 'Built with <model> via Opencode' for code/programming (<model> auto-filled as above)
+
+>Resolved: code/programming credit is
+>"Built with DeepSeek V4.1 Flash 1214 via Opencode".
+>Screenshots and usage guide are added once the UI exists.
+
+8.7 Anything that must NOT be committed (secrets, data, large files)?
+
+>node_modules/, dist/, release/, coverage/, Playwright reports, local
+>autosave data, .env files, signing certificates and generated builds.
+>Supplied style assets (including the logo, Montserrat OFL fonts and
+>licence, and the .ai source) are committed; no secrets exist.
+
+
+9. CONSTRAINTS & NOTES
+--------------------------------------------------------------------
+9.1 Deadline or time budget?
+
+>No fixed deadline.
+
+9.2 Budget for paid services, hosting, or assets?
+
+>None; all tooling and assets are free/open-source.
+
+9.3 Anything else I should know?
+
+>Repository is set up with planning docs first; application code starts
+>after the plan is approved. Windows portable build is the v1 target;
+>macOS packaging is configured but must be built/tested on a Mac later.
+>The Windows EXE will be unsigned unless a certificate is supplied, so
+>SmartScreen may warn on first run.
+
+
+10. RESOURCES
+--------------------------------------------------------------------
+10.1 Directory containing your house style assets (path relative to the project root)?
+
+> \style
+
+10.2 House style CSS file(s) - file names and what they style?
+
+> House-Style-Jupiter-Dark.css Dark style and House-Style-Jupiter-Light.css Light style
+
+10.3 Font file(s) - names, weights/styles, and licence if known?
+
+> \style\Font Montserrat
+
+Black, Bold, ExtraBold, Light, Medium, Regular, Semibold, Thin and Ultralight
+
+Standard OFL licence from Google Fonts.
+
+10.4 How should these assets be included?
+    [*] Copy into the project (self-contained)
+    [ ] Reference from the original directory
+    [ ] Convert/integrate into the app's framework
+    [ ] Other:
+
+>Bundled self-contained into the app (including local fonts; no network).
+
+10.5 Any other assets in that directory to use (logo, icons, images)?
+
+> A logo image will be supplied, look for \style\<app name>_logo.png
+
+>Resolved: style/css_palette_creator_logo.png (for header/about and app
+>icon); style/css_palette_creator_logo.ai kept as the design source.
+
+====================================================================
+When finished, save this file and tell me it is ready. I will read
+your answers and propose the app specification and build plan.
+====================================================================
+READY: answers above reviewed and resolved with the assistant on
+2026-12-16. The proposed specification and build plan are in PLAN.md.
