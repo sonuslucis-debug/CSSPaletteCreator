@@ -8,6 +8,7 @@ import {
   hueDistance,
   normalizeHex,
   normalizeHue,
+  parseColourValue,
   readableOn,
   relativeLuminance,
   rgbToHex,
@@ -107,6 +108,48 @@ describe('hue rotation', () => {
       const a = hexToHsl(full[role]);
       const b = hexToHsl(JUPITER_PALETTE[role]);
       expect(hueDistance(a.h, b.h), role).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('parseColourValue', () => {
+  it('parses hex values with or without hash, 3 or 6 digits', () => {
+    expect(parseColourValue('#e85a1e')).toBe('#e85a1e');
+    expect(parseColourValue('  E85A1E ')).toBe('#e85a1e');
+    expect(parseColourValue('#abc')).toBe('#aabbcc');
+    expect(parseColourValue('abc')).toBe('#aabbcc');
+  });
+
+  it('parses rgb() and rgba() with commas, spaces, numbers or percentages', () => {
+    expect(parseColourValue('rgb(232, 90, 30)')).toBe('#e85a1e');
+    expect(parseColourValue('rgb(232 90 30)')).toBe('#e85a1e');
+    expect(parseColourValue('RGBA(232, 90, 30, 0.5)')).toBe('#e85a1e');
+    expect(parseColourValue('rgb(100%, 50%, 0%)')).toBe('#ff8000');
+    expect(parseColourValue('rgb(300, -20, 128)')).toBe('#ff0080');
+  });
+
+  it('parses hsl() and hsla() including deg units and alpha', () => {
+    expect(parseColourValue('hsl(0, 100%, 50%)')).toBe('#ff0000');
+    expect(parseColourValue('hsl(120deg 100% 50%)')).toBe('#00ff00');
+    expect(parseColourValue('hsla(240, 100%, 50%, 0.4)')).toBe('#0000ff');
+    expect(parseColourValue('hsl(24, 82%, 51%)')).toBe('#e96e1c');
+  });
+
+  it('returns null for invalid values', () => {
+    for (const bad of [
+      '',
+      '   ',
+      'not a colour',
+      '#12',
+      'rgb(1,2)',
+      'rgb(1,2,3,4,5)',
+      'rgb(a,b,c)',
+      'hsl(10, 20%)',
+      'hsl(x, 10%, 10%)',
+      'color(display-p3 1 0 0)',
+      'red',
+    ]) {
+      expect(parseColourValue(bad), bad).toBeNull();
     }
   });
 });

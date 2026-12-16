@@ -4,6 +4,7 @@ import {
   CHROMATIC_ROLES,
   CONVENTION_OFFSETS,
   generatePalette,
+  generatePaletteFromAnchor,
   mulberry32,
 } from '../../src/shared/harmony';
 import { ROLE_KEYS } from '../../src/shared/types';
@@ -112,5 +113,77 @@ describe('generatePalette', () => {
     const a = generatePalette('analogous', { seed: 1 });
     const b = generatePalette('analogous', { seed: 2 });
     expect(a).not.toEqual(b);
+  });
+});
+
+describe('generatePaletteFromAnchor', () => {
+  const ANCHOR_HEX = '#e85a1e';
+
+  it('keeps the anchor colour EXACT as primary (normalising shorthand/case)', () => {
+    for (const convention of CONVENTION_IDS) {
+      const palette = generatePaletteFromAnchor(convention, ANCHOR_HEX, { seed: 3, scheme: 'dark' });
+      expect(palette.primary, convention).toBe(ANCHOR_HEX);
+    }
+    expect(generatePaletteFromAnchor('analogous', '#ABC', { seed: 1 }).primary).toBe('#aabbcc');
+    expect(generatePaletteFromAnchor('analogous', '#E85A1E', { seed: 1 }).primary).toBe('#e85a1e');
+    expect(generatePaletteFromAnchor('free', '#000000', { seed: 1 }).primary).toBe('#000000');
+  });
+
+  it('throws for invalid anchor colours', () => {
+    expect(() => generatePaletteFromAnchor('analogous', 'not-a-colour')).toThrow(/anchor/i);
+    expect(() => generatePaletteFromAnchor('analogous', '')).toThrow(/anchor/i);
+  });
+
+  it.each(CONVENTION_IDS.filter((id) => id !== 'free') as Exclude<ConventionId, 'free'>[])(
+    '%s places supporting chromatic roles at convention offsets from the anchor hue',
+    (convention) => {
+      const anchorHue = hexToHsl(ANCHOR_HEX).h;
+      const palette = generatePaletteFromAnchor(convention, ANCHOR_HEX, { seed: 7, scheme: 'dark' });
+      const offsets = CONVENTION_OFFSETS[convention];
+      for (const role of CHROMATIC_ROLES) {
+        const expected = (((anchorHue + offsets[role]) % 360) + 360) % 360;
+        const actual = hexToHsl(palette[role]).h;
+        expect(
+          hueDistance(actual, expected),
+          `${convention} role=${role} expected≈${expected} got=${actual}`,
+        ).toBeLessThanOrEqual(3.5);
+      }
+      for (const role of ROLE_KEYS) expect(isCanonicalHex(palette[role]), role).toBe(true);
+    },
+  );
+
+  it('is deterministic per seed and keeps primary exact when the seed changes', () => {
+    const a = generatePaletteFromAnchor('triadic', ANCHOR_HEX, { seed: 42, scheme: 'dark' });
+    const b = generatePaletteFromAnchor('triadic', ANCHOR_HEX, { seed: 42, scheme: 'dark' });
+    const c = generatePaletteFromAnchor('triadic', ANCHOR_HEX, { seed: 43, scheme: 'dark' });
+    expect(a).toEqual(b);
+    expect(c.primary).toBe(ANCHOR_HEX);
+    expect(c).not.toEqual(a);
+  });
+
+  it('supports both ground schemes and defaults from anchor brightness', () => {
+    const explicitLight = generatePaletteFromAnchor('analogous', ANCHOR_HEX, { seed: 4, scheme: 'light' });
+    expect(relativeLuminance(explicitLight.background)).toBeGreaterThan(0.6);
+    expect(explicitLight.primary).toBe(ANCHOR_HEX);
+    const explicitDark = generatePaletteFromAnchor('analogous', ANCHOR_HEX, { seed: 4, scheme: 'dark' });
+    expect(relativeLuminance(explicitDark.background)).toBeLessThan(0.06);
+
+    const darkDefault = generatePaletteFromAnchor('analogous', '#10171a', { seed: 5 });
+    const lightDefault = generatePaletteFromAnchor('analogous', '#ffe9a8', { seed: 5 });
+    expect(relativeLuminance(darkDefault.background)).toBeLessThan(0.06);
+    expect(relativeLuminance(lightDefault.background)).toBeGreaterThan(0.6);
+    expect(darkDefault.primary).toBe('#10171a');
+    expect(lightDefault.primary).toBe('#ffe9a8');
+  });
+
+  it('free convention keeps primary exact while other roles vary; grey anchors are allowed', () => {
+    const free = generatePaletteFromAnchor('free', ANCHOR_HEX, { seed: 9, scheme: 'dark' });
+    expect(free.primary).toBe(ANCHOR_HEX);
+    expect(new Set(ROLE_KEYS.map((role) => free[role])).size).toBeGreaterThanOrEqual(8);
+    for (const role of ROLE_KEYS) expect(isCanonicalHex(free[role])).toBe(true);
+
+    const grey = generatePaletteFromAnchor('complementary', '#808080', { seed: 2, scheme: 'light' });
+    expect(grey.primary).toBe('#808080');
+    for (const role of ROLE_KEYS) expect(isCanonicalHex(grey[role])).toBe(true);
   });
 });

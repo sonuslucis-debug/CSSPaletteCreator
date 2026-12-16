@@ -4,24 +4,31 @@ A self-contained, offline Windows desktop app for designing CSS colour palettes 
 
 ![CSS Palette Creator main window — Jupiter Light app chrome](docs/screenshots/01-main-jupiter-light.png)
 
-**Version 1.1.0** · Windows 10/11 portable EXE · Fully offline · MIT licence
+**Version 1.2.0** · Windows 10/11 portable EXE · Fully offline · MIT licence
 
 ---
 
 ## Download and run
 
-1. Download `CSS-Palette-Creator-1.1.0-portable.exe` from the repository release assets (or build it locally with `npm run dist`, output goes to `release/`).
+1. Download `CSS-Palette-Creator-1.2.0-portable.exe` from the repository release assets (or build it locally with `npm run dist`, output goes to `release/`).
 2. Double-click the EXE. It is fully portable: no installer, no admin rights and no runtime to install.
 3. The app opens in the **Jupiter Light** app chrome with the starter **Jupiter** theme and its **Base**, **Light** and **Dark** tabs.
 
 > The EXE is currently unsigned, so Windows SmartScreen may show a warning on first run. See [Known limitations](#known-limitations).
 
-Release build (v1.1.0): **106.6 MB** — SHA-256 `1502CF9E247022CE3497F48C9F64D4B2F9AAB1BF30DBC108A3073937E02B3BB0`
+Release build (v1.2.0): **106.6 MB** — SHA-256 `EC490DB8FB5CE97145FE820A3CED4D5CC0C3FF3511C7E99AF7C481488ECD6EA9`
 
 ---
 
 ## Features
 
+- **Create from image or swatch (v1.2)** — press **From Image** to open the theme extractor:
+  - **Upload, drop or paste** an image or flat colour swatch (PNG, JPEG, WebP, GIF or BMP up to 25 MB). Images stay on the device and are never uploaded.
+  - **Automatic dominant-colour extraction** runs when an image loads (and can be toggled with *Auto dominant colour*): the most frequent colour bucket is averaged and the crosshair jumps to a representative pixel.
+  - **Manual crosshair targeting** — move the pointer over the image and click or drag to sample any pixel; the crosshair follows the pointer and shows the selected colour at its centre. Transparent pixels are skipped; semi-transparent pixels are composited over white.
+  - **Flat colour entry** — type or paste a hex, `rgb()`/`rgba()` or `hsl()`/`hsla()` value instead of using an image.
+  - **Exact anchor as Primary** — the sampled or entered colour becomes `primary` unchanged (marked *Exact* in the preview); supporting roles use the chosen convention's hue offsets from the anchor hue, neutrals are tinted from it, and the palette uses the active tab's light/dark ground.
+  - **Apply** as a new custom variation named **Image** or **Swatch** (unlocked, origin `image`) or directly to the active tab (Base updates and auto Light/Dark follow; custom is replaced; an auto tab detaches to Custom).
 - **Create from scratch** — edit 12 semantic colour roles with a native colour picker or hex field:
   `primary`, `secondary`, `accent`, `background`, `surface`, `text`, `textMuted`, `success`, `warning`, `danger`, `info`, `border`.
   Live contrast badges show each role against the palette background. Invalid hex is rejected inline; 3-digit shorthand (e.g. `#abc`) is expanded.
@@ -48,6 +55,8 @@ Release build (v1.1.0): **106.6 MB** — SHA-256 `1502CF9E247022CE3497F48C9F64D4
 | ![Compare view](docs/screenshots/02-compare-view.png) | ![Jupiter Dark chrome](docs/screenshots/03-main-jupiter-dark.png) |
 
 ![Export CSS dialog](docs/screenshots/04-export-dialog.png)
+
+![Create from image or swatch dialog with automatic dominant extraction and manual crosshair](docs/screenshots/05-image-tool.png)
 
 ---
 
@@ -79,6 +88,21 @@ Release build (v1.1.0): **106.6 MB** — SHA-256 `1502CF9E247022CE3497F48C9F64D4
 - **Reset** returns to the palette as it was before the current shift session (disabled at 0°).
 - Shifting an auto tab detaches it to Custom; Reset restores its original snapshot but it stays Custom.
 - Changing tab, editing a hex value or randomising starts a fresh shift session (0°).
+
+### Create from image or swatch (v1.2)
+
+1. Press **From Image** in the header to open **Create from image or swatch**.
+2. Add an image with **Choose Image…**, by dragging a file onto the dialog, or by pasting an image from the clipboard (`Ctrl+V`). Supported formats: PNG, JPEG, WebP, GIF and BMP, up to 25 MB. Everything stays local; no image data leaves the machine and images are not saved into project files.
+3. When an image loads, **Auto dominant colour** is switched on and the app automatically extracts the most frequent colour (averaged across its quantised sRGB bucket), sets it as the anchor, and places the crosshair on a representative pixel. Toggle the checkbox off and on to re-run automatic extraction.
+4. For **manual targeting**, move the pointer over the image. The crosshair lines and centre ring follow the pointer, sampling live; click or drag to keep sampling. Moving over the image switches auto mode off. Transparent pixels leave the anchor unchanged and show a notice; semi-transparent pixels are blended over white.
+5. For a **flat colour**, type or paste a value into **Or enter / paste a flat colour** (`#e85a1e`, `e85a1e`, `rgb(232, 90, 30)`, `rgba(...)`, `hsl(24, 82%, 51%)`, `hsla(...)`) and press `Enter` or **Use colour**. Alpha components are ignored for the anchor.
+6. Choose a **Colour convention** (defaults to the convention currently selected in the app) and review the 12-role **Palette preview**. The sampled/entered colour is always `primary` exactly, highlighted with **Exact** and shown in the **Anchor → Primary (exact)** readout.
+7. Choose how to apply the palette:
+   - **New variation (Image / Swatch)** — default; adds a custom variation named `Image` or `Swatch` (unique-numbered if taken), makes it active, leaves it unlocked and records origin `image`.
+   - **Apply to “Base”** (or the current tab) — replaces the active palette. On Base, auto Light/Dark update automatically; on a custom tab it is replaced; on an auto tab it detaches to a Custom snapshot.
+8. Press **Add “Image”** / **Apply to Base** (or Cancel / `Esc`). The chosen convention becomes the app's current convention.
+
+> Generated palettes keep the exact anchor colour as `primary`. Supporting roles follow the selected harmony offsets relative to the anchor hue, use the existing saturation/lightness templates, and the palette is built on the active tab's light or dark ground (dark on Base by default). Free convention randomises the supporting hues around the anchor. Auto Light/Dark derivation then applies as usual when Base is changed.
 
 ### Rotation locks
 
@@ -173,8 +197,8 @@ Requirements: Windows 10/11 x64 (for the portable EXE), Node.js ≥ 22.12 (devel
 npm install          # install dependencies (downloads the Electron runtime)
 npm run dev          # build main/preload, start Vite and launch Electron
 npm run build        # build main, preload and renderer into dist-electron/ and dist/renderer/
-npm test             # Vitest unit tests (79 tests)
-npm run test:e2e     # build, then run the 14 Playwright Electron E2E tests
+npm test             # Vitest unit tests (107 tests)
+npm run test:e2e     # build, then run the 17 Playwright Electron E2E tests
 npm run typecheck    # TypeScript type check
 npm run dist         # build the portable Windows EXE into release/
 npm run dist:dir     # unpacked Windows build for debugging
@@ -201,7 +225,7 @@ The build is self-contained: the renderer, preload, house styles, Montserrat fon
     smoke-packaged.mjs                  Packaged win-unpacked smoke test
     smoke-portable.mjs                  Portable EXE CDP smoke test
   src/
-    main/index.ts                       Electron main: window, CSP, IPC, autosave, project files, CSS export
+    main/index.ts                       Electron main: window, software rendering, CSP, IPC, autosave, project files, CSS export
     preload/index.ts                    contextBridge API (window.paletteApi)
     shared/                             Framework-free TypeScript shared by all processes
       types.ts                          Roles, conventions, project/prefs types, IPC contracts
@@ -210,14 +234,16 @@ The build is self-contained: the renderer, preload, house styles, Montserrat fon
       derive.ts                         Light/Dark derivation and variation resolution
       project.ts                        Default Jupiter data, mutations, validation, slugs
       export.ts                         CSS custom-property formatting and unique export names
+      image.ts                          Pixel sampling, alpha flattening and dominant-colour extraction
     renderer/                           React + Vite UI
       App.tsx                           Workspace state, autosave, theme chrome, shortcuts
       components/                       Palette panel, randomise, hue wheel, tabs, previews, compare, modals
+      components/ImageThemeModal.tsx    Image/swatch upload, paste, drop, crosshair sampling and preview
       styles/app.css                    Layout, preview, modal and toast styles built on house tokens
       index.html                        Loads supplied fonts + Jupiter CSS, default Light chrome
   tests/
-    unit/                               Vitest tests for colour engine, derivation, project ops, export
-    e2e/                                Playwright Electron tests (13 scenarios) with dialog stubs
+    unit/                               Vitest tests for colour engine, derivation, project ops, export, image extraction
+    e2e/                                Playwright Electron tests (17 tests across scenarios 1–14c) with dialog stubs
   docs/screenshots/                     README screenshots
   electron-builder.yml                  Windows portable (+ macOS/Linux) packaging config
 ```
@@ -226,7 +252,8 @@ The build is self-contained: the renderer, preload, house styles, Montserrat fon
 
 - **Palette** — 12 canonical lowercase hex colours keyed by role.
 - **Project** — `{ schemaVersion: 1, themeName, base, variations[], activeVariationId, rotationLockedIds[] }`. `rotationLockedIds` lists the Base/variation IDs that follow wheel shifts; older files missing the field load with an empty list.
-- **Variation** — `{ id, name, kind: 'auto-light' | 'auto-dark' | 'custom', palette: null | Palette, origin }`. Auto tabs keep `palette: null` and derive live from Base; custom tabs store a snapshot.
+- **Variation** — `{ id, name, kind: 'auto-light' | 'auto-dark' | 'custom', palette: null | Palette, origin }`. Auto tabs keep `palette: null` and derive live from Base; custom tabs store a snapshot. Origin is one of `auto`, `duplicate`, `random`, `empty`, `detached` or `image` (extracted from an image or flat swatch in v1.2).
+- **Image / swatch extraction (v1.2)** — `parseColourValue` turns hex/`rgb()`/`hsl()` text into canonical hex; `sampleImagePixel` reads a flattened opaque pixel (transparent pixels return null); `extractDominantColour` samples strided pixels into 4096 4-bit sRGB bins, picks the most frequent bucket and averages its pixels, returning the colour, a representative pixel and share; `generatePaletteFromAnchor(convention, anchorHex, { seed, scheme })` keeps `primary` exactly equal to the anchor while supporting roles use convention hue offsets relative to the anchor hue and the usual lightness templates.
 - **Auto derivation** — Light builds a paper ground tinted by the primary hue with dark ink text and darkened chromatic roles; Dark builds an ink ground with light text and brightened chromatic roles. Hues are preserved, and neutrals are tuned iteratively toward WCAG AA text contrast against the ground and surface.
 - **Export** — one standalone `:root` file per selected variation; timestamps come from the start of the export dialog session.
 
@@ -239,13 +266,13 @@ See [`PLAN.md`](PLAN.md) for the full specification, design reasoning and test s
 | Check | Result |
 |---|---|
 | TypeScript (`npm run typecheck`) | Pass |
-| Unit tests (`npm test`, Vitest 5) | **79 passed** across 5 files — colour conversions/contrast/hue rotation, 8 convention generators (hue relationships, wrapping at 0°, schemes, determinism), Light/Dark derivation contrast and hue preservation, project mutations/validation/name rules, rotation lock toggling/ordering/delete cleanup/legacy project parsing, export formatting/slug uniqueness/filename safety |
-| E2E/UI tests (`npm run test:e2e`, Playwright 1.66 + Electron 45) | **14 passed** — launch/offline/CSP/fonts, editing + validation + picker, relaunch persistence, auto Light/Dark live link + detach, all 8 randomise conventions + detach, wheel shift/nudges/slider/reset + detach, theme/variation naming + add menu, delete safety + auto re-add, compare view, CSS export + overwrite + error, project save/open/corrupt/cancel, app chrome default/toggle/persistence, 1920×1080 layout with no page or panel scrolling and Compare layout, rotation locks (toolbar/chips, follow + reset together, lock persistence across relaunch, Base locked carrying auto Light/Dark, unlocked tabs staying put, unlocked Base detaching locked auto followers) |
+| Unit tests (`npm test`, Vitest 5) | **107 passed** across 6 files — colour conversions/contrast/hue rotation and CSS colour parsing, 8 convention generators (hue relationships, wrapping at 0°, schemes, determinism, anchor-based generation with exact primary), Light/Dark derivation contrast and hue preservation, project mutations/validation/name rules, image-origin variations, rotation lock toggling/ordering/delete cleanup/legacy project parsing, pixel sampling/alpha flattening/dominant-colour extraction, export formatting/slug uniqueness/filename safety |
+| E2E/UI tests (`npm run test:e2e`, Playwright 1.66 + Electron 45) | **17 passed** — launch/offline/CSP/fonts, editing + validation + picker, relaunch persistence, auto Light/Dark live link + detach, all 8 randomise conventions + detach, wheel shift/nudges/slider/reset + detach, theme/variation naming + add menu, delete safety + auto re-add, compare view, CSS export + overwrite + error, project save/open/corrupt/cancel, app chrome default/toggle/persistence, 1920×1080 layout with no page or panel scrolling and Compare layout, rotation locks (toolbar/chips, follow + reset together, lock persistence across relaunch, Base locked carrying auto Light/Dark, unlocked tabs staying put, unlocked Base detaching locked auto followers), image/swatch tool (14a: flat colour parsing/validation, exact primary, convention preview, new Swatch variation + persistence; 14b: upload, automatic dominant colour, manual crosshair click/hover, auto toggle, apply to Base, invalid/corrupt/transparent image errors; 14c: pasted and dropped flat colour swatch images extract exact colours and create an Image variation) |
 | Packaged smoke (`npm run smoke:packaged`) | **Pass** — packaged `win-unpacked` app loads inside `app.asar`, starts in Jupiter Light with starter palette, edits and persists autosave |
-| Portable smoke (`npm run smoke:portable`) | **Pass** — real `CSS-Palette-Creator-1.1.0-portable.exe` launches from its temp extraction, begins in Jupiter Light, edits and persists autosave, no console errors |
+| Portable smoke (`npm run smoke:portable`) | **Pass** — real `CSS-Palette-Creator-1.2.0-portable.exe` launches from its temp extraction, begins in Jupiter Light, edits and persists autosave, no console errors |
 | Offline check | E2E records every renderer request and asserts all are local `file://` URLs; production CSP has no `unsafe-eval` and no remote origins |
 
-Packaged app details: Electron 45.7.0, Chromium bundled, `asar: true`, Windows x64 portable target, **106.6 MB** (111,778,225 bytes), unsigned.
+Packaged app details: Electron 45.7.0, Chromium bundled, `asar: true`, Windows x64 portable target, **106.6 MB** (111,779,449 bytes), unsigned.
 
 ---
 
@@ -256,6 +283,7 @@ Packaged app details: Electron 45.7.0, Chromium bundled, `asar: true`, Windows x
 - Production HTML carries a strict CSP (`default-src 'self'`; no remote script/style/font/connect origins). Navigation and new windows are blocked; webviews are disabled; permission requests are denied.
 - User data stays on the local machine. No accounts, analytics, tracking, telemetry or auto-updaters. Nothing is sent over the network.
 - Local files are written atomically (temp file + rename) and disk writes are serialised.
+- **Software rendering:** the main process calls `app.disableHardwareAcceleration()` before startup. This lightweight 2D UI renders in software to avoid Chromium hardware-compositing artefacts (tiled black/banded screen corruption) that some Windows display drivers can produce; no GPU acceleration is required.
 
 ---
 
@@ -266,6 +294,7 @@ Packaged app details: Electron 45.7.0, Chromium bundled, `asar: true`, Windows x
 - **No undo/redo** in v1.
 - **Export formats**: v1 exports standalone CSS custom-property files per variation; JSON export, SCSS/LESS, Tailwind config and bundled preview HTML are possible later additions. Project JSON save/open is included for persistence.
 - **Locks**: colour-rotation locks apply to whole variation palettes; locking individual swatches against direct edits or randomise is still a planned nice-to-have.
+- **Image/swatch extraction (v1.2)**: supported image formats are PNG, JPEG, WebP, GIF and BMP up to 25 MB (HEIC, RAW, TIFF and SVG are not decoded). Extraction uses a local 4-bit-per-channel sRGB frequency histogram that picks one dominant colour plus a representative pixel; it does not cluster an image into multiple perceptual swatches. Transparent pixels are ignored and semi-transparent pixels are composited over white. The manual crosshair is pointer-driven (click/drag/touch); the colour text field provides keyboard entry. Images are processed in memory only and are not stored in autosave or project files.
 - Automatically derived palettes aim for WCAG AA contrast for key text pairs, but user-edited palettes can be low contrast by choice; the app shows ratios rather than blocking edits.
 - The Compare grid and main layout are designed for 1920×1080 and above; smaller windows work with scrolling and responsive tweaks down to the 1120×680 minimum window size.
 

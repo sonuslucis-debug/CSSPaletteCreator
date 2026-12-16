@@ -33,6 +33,47 @@ try {
   // 01 — Default Jupiter Light chrome with the starter Base palette.
   await page.screenshot({ path: path.join(outDir, '01-main-jupiter-light.png') });
 
+  // 05 — Image/swatch extractor with a generated demo image, auto dominant colour and crosshair.
+  await page.locator('[data-testid="open-image-tool"]').click();
+  await page.locator('[data-testid="image-tool-modal"]').waitFor();
+  const dataUrl = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 400;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas context unavailable');
+    context.fillStyle = '#e85a1e';
+    context.fillRect(0, 0, 640, 400);
+    context.fillStyle = '#f0d09a';
+    context.beginPath();
+    context.arc(210, 200, 122, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#3a7a8a';
+    context.fillRect(370, 68, 190, 112);
+    context.fillStyle = '#9c9b74';
+    context.fillRect(370, 300, 74, 68);
+    context.fillStyle = '#16262b';
+    context.beginPath();
+    context.arc(480, 292, 66, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#f0d09a';
+    context.beginPath();
+    context.arc(480, 292, 24, 0, Math.PI * 2);
+    context.fill();
+    return canvas.toDataURL('image/png');
+  });
+  const demoImage = Buffer.from(dataUrl.split(',')[1] ?? '', 'base64');
+  await page.locator('[data-testid="image-file-input"]').setInputFiles({
+    name: 'palette-study.png',
+    mimeType: 'image/png',
+    buffer: demoImage,
+  });
+  await page.locator('[data-testid="image-canvas-wrap"]').waitFor();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(outDir, '05-image-tool.png') });
+  await page.locator('[data-testid="image-tool-modal"]').getByRole('button', { name: 'Cancel' }).click();
+  await page.locator('[data-testid="image-tool-modal"]').waitFor({ state: 'detached' });
+
   // Build a custom variation so Compare shows four distinct palettes.
   await page.locator('[data-testid="duplicate-variation"]').click();
   await page.locator('[data-testid="rename-variation"]').click();

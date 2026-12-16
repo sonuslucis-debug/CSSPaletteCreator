@@ -30,6 +30,11 @@ if (userDataOverride && userDataOverride.trim()) {
   app.setPath('userData', path.resolve(userDataOverride.trim()));
 }
 
+// CSS Palette Creator is a lightweight 2D UI and does not need GPU acceleration. Chromium's
+// hardware compositing can trigger tile/black-screen artefacts on some Windows display drivers;
+// rendering in software keeps the app stable on those machines.
+app.disableHardwareAcceleration();
+
 const devServerUrl = process.env.VITE_DEV_SERVER_URL?.replace(/\/$/, '');
 const isDev = !app.isPackaged && Boolean(devServerUrl);
 const APP_NAME = 'CSS Palette Creator';

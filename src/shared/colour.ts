@@ -69,6 +69,53 @@ export function rgbToHex(rgb: RGB): string {
   return `#${part(rgb.r)}${part(rgb.g)}${part(rgb.b)}`;
 }
 
+/**
+ * Parses a user-entered or pasted CSS colour value into canonical lowercase hex.
+ * Supports hex (`#rgb`, `#rrggbb`, with or without `#`), `rgb()` / `rgba()` (comma or space
+ * separated, numbers or percentages) and `hsl()` / `hsla()` (hue number or `deg`).
+ * Alpha components are ignored. Returns null for anything invalid.
+ */
+export function parseColourValue(input: string): string | null {
+  if (typeof input !== 'string') return null;
+  const raw = input.trim();
+  if (!raw) return null;
+
+  const hex = normalizeHex(raw);
+  if (hex) return hex;
+
+  const match = /^(rgba?|hsla?)\(([^)]+)\)$/i.exec(raw);
+  if (!match?.[1] || !match[2]) return null;
+  const kind = match[1].toLowerCase();
+  const body = match[2].split('/')[0]?.trim() ?? '';
+  const parts = body.split(/[\s,]+/).filter(Boolean);
+  // Allow rgba()/hsla() with a fourth (alpha) argument; alpha is ignored for sampling.
+  if (parts.length === 4 && (kind.startsWith('rgb') || kind.startsWith('hsl'))) parts.pop();
+  if (parts.length !== 3) return null;
+
+  const readNumber = (token: string, percentScale: number): number | null => {
+    const m = /^([+-]?(?:\d+\.?\d*|\.\d+))(%?)$/.exec(token);
+    if (!m?.[1]) return null;
+    const value = Number.parseFloat(m[1]);
+    if (!Number.isFinite(value)) return null;
+    return m[2] === '%' ? (value / 100) * percentScale : value;
+  };
+
+  if (kind.startsWith('rgb')) {
+    const channels = parts.map((part) => readNumber(part, 255));
+    if (channels.some((channel) => channel === null)) return null;
+    const [r, g, b] = channels as [number, number, number];
+    return rgbToHex({ r: clamp(r, 0, 255), g: clamp(g, 0, 255), b: clamp(b, 0, 255) });
+  }
+
+  const hueMatch = /^([+-]?(?:\d+\.?\d*|\.\d+))(?:deg)?$/i.exec(parts[0] ?? '');
+  if (!hueMatch?.[1]) return null;
+  const hue = Number.parseFloat(hueMatch[1]);
+  const saturation = readNumber(parts[1] ?? '', 100);
+  const lightness = readNumber(parts[2] ?? '', 100);
+  if (!Number.isFinite(hue) || saturation === null || lightness === null) return null;
+  return hslToHex(normalizeHue(hue), clamp(saturation, 0, 100), clamp(lightness, 0, 100));
+}
+
 export function rgbToHsl(rgb: RGB): HSL {
   const r = clamp(rgb.r, 0, 255) / 255;
   const g = clamp(rgb.g, 0, 255) / 255;

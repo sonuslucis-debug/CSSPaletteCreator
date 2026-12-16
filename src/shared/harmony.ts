@@ -1,4 +1,10 @@
-import { hslToHex, normalizeHue } from './colour';
+import {
+  hexToHsl,
+  hslToHex,
+  normalizeHex,
+  normalizeHue,
+  relativeLuminance,
+} from './colour';
 import type { ConventionId, Palette, RoleKey } from './types';
 
 export type ChromaticRole = 'primary' | 'secondary' | 'accent' | 'success' | 'warning' | 'danger' | 'info';
@@ -207,6 +213,58 @@ export function generatePalette(convention: ConventionId, options: GeneratePalet
     const saturation = inRange(rand, scheme === 'dark' ? spec.darkS : spec.lightS);
     const lightness = inRange(rand, scheme === 'dark' ? spec.darkL : spec.lightL);
     // Slight deterministic hue drift keeps text/grounds interesting without breaking harmony.
+    const drift = (rand() - 0.5) * 10;
+    palette[role] = hslToHex(normalizeHue(anchorHue + drift), saturation, lightness);
+  }
+
+  return palette;
+}
+
+export interface GenerateFromAnchorOptions {
+  /** Seed for repeatable supporting-role choices (tests, stable previews). */
+  seed?: number;
+  /** Ground scheme; defaults to light for bright anchors and dark otherwise. */
+  scheme?: Scheme;
+}
+
+/**
+ * Generates a 12-role palette around a supplied anchor colour while keeping the anchor
+ * EXACT as `primary` (no hue/saturation/lightness tuning is applied to it).
+ *
+ * The anchor's hue becomes the anchor hue for the convention: every other chromatic role
+ * takes the convention's hue offset from the anchor hue (or a random hue for `free`) and the
+ * usual saturation/lightness template; neutrals are tinted from the anchor hue. Results are
+ * deterministic for a given seed, scheme and anchor. Invalid anchor hex throws.
+ */
+export function generatePaletteFromAnchor(
+  convention: ConventionId,
+  anchorHex: string,
+  options: GenerateFromAnchorOptions = {},
+): Palette {
+  const primaryHex = normalizeHex(anchorHex);
+  if (!primaryHex) throw new Error(`Invalid anchor colour: ${String(anchorHex)}`);
+
+  const rand = mulberry32(options.seed ?? randomSeed());
+  const anchorHue = hexToHsl(primaryHex).h;
+  const scheme =
+    options.scheme ?? (relativeLuminance(primaryHex) > 0.4 ? 'light' : 'dark');
+
+  const palette = { primary: primaryHex } as Palette;
+
+  for (const role of CHROMATIC_ROLES) {
+    if (role === 'primary') continue;
+    const offset = convention === 'free' ? rand() * 360 : CONVENTION_OFFSETS[convention][role];
+    const hue = normalizeHue(anchorHue + offset);
+    const spec = CHROMATIC_SPECS[role];
+    const saturation = inRange(rand, spec.s);
+    const lightness = inRange(rand, scheme === 'dark' ? spec.darkL : spec.lightL);
+    palette[role] = hslToHex(hue, saturation, lightness);
+  }
+
+  for (const role of Object.keys(NEUTRAL_SPECS) as NeutralRole[]) {
+    const spec = NEUTRAL_SPECS[role];
+    const saturation = inRange(rand, scheme === 'dark' ? spec.darkS : spec.lightS);
+    const lightness = inRange(rand, scheme === 'dark' ? spec.darkL : spec.lightL);
     const drift = (rand() - 0.5) * 10;
     palette[role] = hslToHex(normalizeHue(anchorHue + drift), saturation, lightness);
   }

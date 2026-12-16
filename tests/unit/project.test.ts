@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deriveDark, deriveLight } from '../../src/shared/derive';
 import {
+  addImageVariation,
   addVariation,
   applyPaletteToActive,
   applyPaletteToVariation,
@@ -358,6 +359,50 @@ describe('parsePalette and parseProject', () => {
       compareMode: true,
     });
     expect(parsePrefs({ appTheme: 'neon', convention: 'bogus', compareMode: 'yes' })).toEqual(DEFAULT_PREFS);
+  });
+});
+
+describe('image/swatch variations', () => {
+  it('adds an unlocked custom "Image" or "Swatch" variation from a palette and makes it active', () => {
+    let project = createDefaultProject();
+    const palette: Palette = { ...JUPITER_PALETTE, primary: '#0080ff' };
+    const first = addImageVariation(project, palette, 'image');
+    expect(first.name).toBe('Image');
+    expect(first.project.activeVariationId).toBe(first.variationId);
+    expect(first.project.rotationLockedIds).toEqual([]);
+    const variation = first.project.variations.find((v) => v.id === first.variationId)!;
+    expect(variation).toMatchObject({ name: 'Image', kind: 'custom', origin: 'image', palette });
+    expect(variation.palette).not.toBe(palette);
+    expect(first.project.base).toEqual(JUPITER_PALETTE);
+
+    project = first.project;
+    const second = addImageVariation(project, palette, 'image');
+    expect(second.name).toBe('Image 2');
+    project = second.project;
+    const swatch = addImageVariation(project, palette, 'colour');
+    expect(swatch.name).toBe('Swatch');
+    expect(swatch.project.variations.map((v) => v.name)).toEqual([
+      'Light',
+      'Dark',
+      'Image',
+      'Image 2',
+      'Swatch',
+    ]);
+    expect(swatch.project.variations.every((v) => v.origin === 'image' || v.kind !== 'custom')).toBe(true);
+  });
+
+  it('round-trips image-origin variations and rejects unsupported origins by defaulting', () => {
+    const added = addImageVariation(createDefaultProject(), { ...JUPITER_PALETTE, primary: '#112233' }, 'image');
+    const parsed = parseProject(JSON.parse(JSON.stringify(added.project)));
+    expect(parsed).toEqual(added.project);
+    expect(parsed.variations.find((v) => v.id === added.variationId)!.origin).toBe('image');
+
+    const raw = JSON.parse(JSON.stringify(added.project)) as {
+      variations: { origin: string }[];
+    };
+    raw.variations.at(-1)!.origin = 'mystery';
+    const fallback = parseProject(raw);
+    expect(fallback.variations.at(-1)!.origin).toBe('empty');
   });
 });
 

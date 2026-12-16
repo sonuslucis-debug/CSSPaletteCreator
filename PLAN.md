@@ -1,6 +1,6 @@
 # CSS Palette Creator — Specification & Build Plan
 
-**Status:** Implemented and verified — v1.1.0 (2026-12-16; rotation locks added)
+**Status:** Implemented and verified — v1.2.0 (2026-12-16; rotation locks and image/swatch theme extraction added)
 **Date:** 2026-12-16
 **Repository:** https://github.com/sonuslucis-debug/CSS-Palette-Creator (private, MIT)
 
@@ -18,6 +18,7 @@
 | Preview | Rich mock desktop: main app window + floating dialog with standard widgets, all driven by the active palette |
 | Variations | Master **Base** palette + auto-derived **Light** and **Dark** tabs + user-created custom tabs; Compare view |
 | Rotation locks (v1.1) | Per-variation padlock; locked tabs rotate by the same angle as the active palette and Reset with it, so selected palettes (e.g. Base, Light, Dark and custom variants) travel together |
+| Image / swatch extraction (v1.2) | **From Image** dialog: upload/drop/paste an image or flat swatch (PNG/JPEG/WebP/GIF/BMP ≤ 25 MB), automatic dominant-colour extraction and manual crosshair pixel sampling, or hex/rgb/hsl text entry; anchor colour kept **exact** as `primary`, supporting roles follow the selected convention; apply as a new custom variation (`Image` / `Swatch`) or to the active tab; images stay local and are never stored |
 | Storage | Debounced autosave to OS app-data (`%APPDATA%` / Application Support) + explicit Save/Open `project.json` via native dialogs |
 | Export | One `.css` file per selected variation, containing `:root` CSS custom properties |
 | App styling | Supplied Jupiter Dark / Light house style (default: Jupiter Light), self-hosted Montserrat, supplied logo |
@@ -56,15 +57,16 @@
 8. **Persistence** — automatic local autosave plus Save/Open project JSON.
 9. **App chrome themes** — toggle the app's own chrome between the supplied Jupiter Dark and Light house styles (persisted).
 10. **About dialog** — logo, version, credits, licence and offline statement.
+11. **Image / swatch extraction (v1.2)** — create a convention-based palette around an exact anchor colour from an uploaded, dropped or pasted image or flat colour swatch: automatic dominant-colour extraction plus a manual crosshair sampler and hex/rgb/hsl text entry, with live 12-role preview and New variation / Apply to active options.
 
-### 2.2 Out of scope for v1
+### 2.2 Out of scope
 
 - Accounts, cloud sync, collaboration, sharing links, telemetry, ads, auto-updaters.
-- Any network access or external API.
+- Any network access or external API; image data leaving the device.
 - Image/logo generation or print/CMYK workflows.
 - Editing the user's real third-party apps or live-patching their CSS.
 - Mobile or web-server builds.
-- Importing palettes from images, colour books, Adobe swatch files, etc.
+- Multi-colour perceptual swatch clustering of an image, HEIC/RAW/TIFF/SVG decoders, colour books or Adobe swatch import (single-anchor image/swatch extraction is in scope from v1.2).
 
 ### 2.3 Nice-to-haves for later
 
@@ -174,7 +176,7 @@ interface Variation {
   kind: 'auto-light' | 'auto-dark' | 'custom';
   palette: Palette | null;        // null for auto tabs (computed live from base);
                                   // snapshot palette for custom tabs
-  origin: 'duplicate' | 'random' | 'empty' | 'detached';
+  origin: 'duplicate' | 'random' | 'empty' | 'detached' | 'image';
 }
 ```
 
@@ -182,6 +184,7 @@ interface Variation {
 - **Light** and **Dark** are generated live from `base` in fixed tab order right after Base. They show a `LINKED` / `AUTO` tag and refresh whenever Base changes.
 - Editing any role, randomising or wheel-shifting an auto tab **detaches** it into a `custom` variation (keeping its name and changing its tag to `CUSTOM`) so Base-driven regeneration never loses user edits. A detached variation is an ordinary custom tab that can be deleted. Auto tabs of kind `auto-light` / `auto-dark` cannot be deleted; if one is no longer present, the **+** menu offers "Add auto Light" / "Add auto Dark" to create a fresh live auto tab and restores it in the fixed Light → Dark order ahead of custom tabs.
 - **Add variation:** Duplicate active, New randomised (uses selected convention), or New from Base (copy). Names auto-uniquified (`Light 2`, `Variation 3`, …).
+- **Image/swatch variation (v1.2):** `addImageVariation(project, palette, 'image' | 'colour')` appends an unlocked `custom` variation with `origin: 'image'` named `Image` or `Swatch` (unique-numbered), copies the palette and makes it active. `addVariation` remains the manual/random path; image palettes are supplied by `generatePaletteFromAnchor`.
 - Deleting the active variation selects the neighbouring tab, or Base if none remain.
 - No hard limit on variations; tab bar scrolls horizontally.
 
@@ -409,6 +412,7 @@ Every mock colour is applied by scoping CSS custom properties on the preview roo
 - Light/Dark derivation: deterministic; lightness ordering; key contrast ratio thresholds (`text`/`background`, `text`/`surface`).
 - Wheel shift: +90°, −45°, 360° (identity), repeat accumulation, hue relation invariance, Reset snapshot.
 - Rotation locks: default empty, toggle add/remove, tab-order normalisation, unknown ids ignored, delete cleanup, explicit `applyPaletteToVariation` for Base/custom/auto-detach/unknown, project JSON round-trip, legacy files without locks, invalid lock entries filtered.
+- Image/swatch extraction (v1.2): CSS colour text parsing (hex, rgb/rgba comma/space/percent, hsl/hsla with deg/alpha); `generatePaletteFromAnchor` exact primary for every convention, deterministic seeds, relative hue offsets from anchor hue including wrap-around, dark/light ground defaulting, free and achromatic anchors, invalid anchor rejection; pixel sampling bounds, transparent skip (alpha < 16), semi-transparent flatten over white, dominant colour exact on flat swatches, majority bucket, bucket averaging, stride sampling on large images, all-transparent/empty returns null; `addImageVariation` naming/origin/lock defaults and JSON round-trip with origin fallback.
 - Slugify/unique export naming; CSS template formatting; project schema validation/migration/rejection; corrupt autosave fallback.
 
 ### 9.2 E2E/UI tests (Playwright + Electron)
@@ -430,6 +434,7 @@ Launch the built/dev Electron app via `_electron.launch`, each test on a fresh t
 
 13. **Default app theme:** a fresh install starts in the Jupiter Light house style; the toggle switches to Dark and the choice persists after relaunch.
 14. **Rotation locks (v1.1):** toolbar lock toggle and Wheel Shift lock chips toggle and persist across relaunch (autosave `rotationLockedIds`); shifting Base rotates locked custom followers and auto Light/Dark follow via Base while staying Auto; Reset restores active and locked followers together; locking Base makes a custom shift rotate Base and carry auto Light/Dark without detaching; unlocking a tab stops it following; with Base unlocked, locked auto tabs follow a custom shift by detaching into shifted Custom snapshots; lock icons show on locked tabs.
+15. **Image/swatch tool (v1.2, scenarios 14a–14c):** 14a flat colour text entry/inline validation, exact primary preview, convention selection and relative hue offsets, creating a unique custom `Swatch` variation with origin `image`, autosave/prefs persistence; 14b file upload, non-image/corrupt/fully-transparent errors, automatic dominant-colour extraction on a two-colour image, manual crosshair click/hover sampling (position, anchor, mode tag), re-enabling auto dominant, triadic prefixed off the anchor, applying to active Base while auto Light/Dark remain auto; 14c clipboard image paste and drag-and-drop replace with flat swatch images, exact primary from both, creating an `Image` variation with origin `image` in autosave.
 
 ### 9.3 Must-pass acceptance criteria
 
@@ -551,3 +556,39 @@ Add a lock icon for colour rotation so that when the user shifts a palette aroun
 | `npm run smoke:packaged` | **Pass** — version 1.1.0 packaged app loads, starts in Jupiter Light, edits persist |
 | `npm run smoke:portable` | **Pass** — portable 1.1.0 EXE launches via CDP, starts in Jupiter Light, edits persist, no console errors |
 | Release | Tag `v1.1.0` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSS-Palette-Creator/releases/tag/v1.1.0 |
+
+---
+
+## 15. v1.2.0 feature addition — image / swatch theme extraction (2026-12-16)
+
+### 15.1 Request
+
+Allow an image or flat colour swatch to be uploaded/pasted into the app and extrapolate a theme from a colour indicated by the user, based on the current colour conventions. Confirmed preferences: the sampled colour is used **exactly as `primary`**, include an **automatic dominant-colour extraction option**, and provide a **crosshair style** for manually targeting a colour.
+
+### 15.2 Behaviour implemented
+
+- **Entry point:** new **From Image** header button opens the `Create from image or swatch` modal (`ImageThemeModal`, size `xl`).
+- **Image input:** hidden file input (`Choose Image…` / `Choose Another…`), drag-and-drop onto the sampler, and clipboard paste (`Ctrl+V` via a document `paste` listener while the modal is open). Supported decoders are Chromium-native PNG, JPEG, WebP, GIF and BMP; maximum file size 25 MB. No image bytes leave the renderer; no main-process/network changes were needed.
+- **Decoding/sampling:** `createImageBitmap(file)` draws the image into an in-memory canvas scaled down to at most 800×560; pixel reads use `getImageData`. Canvas display is limited to 460×330 inside a checkerboard-backed stage; pointer coordinates map to image pixels using the wrapper rect. Large/tiny images are letterboxed inside their own wrapper with CSS `image-rendering: pixelated` for images ≤ 32 px on either axis.
+- **Manual crosshair:** `.sample-crosshair` overlays full-span vertical/horizontal 1px hairlines (white with dark halo) and a 20px ring with a 6px centre dot filled with the anchor colour at `--cross-x` / `--cross-y`. Pointer move/down (and touch drag) sample the pixel under the crosshair live; clicking/dragging works, hover also live-updates. Moving over the image switches `Auto dominant colour` off. Out-of-bounds is clamped; fully transparent pixels (alpha < 16) move the crosshair but keep the previous anchor and show a notice; semi-transparent pixels are composited over white.
+- **Automatic dominant-colour extraction:** `extractDominantColour(imageData)` samples opaque pixels with a stride capped near 120 000 samples, buckets them into 4096 4-bit-per-channel sRGB bins, picks the most populated bucket (tie-break lower key), averages its actual pixels (so a flat swatch returns its exact colour) and finds the sampled pixel closest to that mean as the crosshair position; returns `{ hex, x, y, share, opaqueSamples }` or null when no opaque pixels exist. On image load auto mode is enabled and the dominant colour becomes the anchor; the `Auto dominant colour` checkbox re-runs extraction when checked again (disabled without an image). `share` is surfaced in the hint as a percentage of sampled pixels.
+- **Flat colour entry:** text field accepts hex (`#rgb`/`#rrggbb`/bare), `rgb()`/`rgba()` (comma or space separated, numeric or percent channels) and `hsl()`/`hsla()` (number or `deg` hue); alpha is ignored. `parseColourValue` returns canonical hex or null; invalid input shows an inline error and leaves Apply disabled. `Enter` or **Use colour** applies the value, clears any loaded image, switches the suggested new-variation name to `Swatch` and shows the anchor swatch/hex.
+- **Anchor and preview:** anchor readout shows a 40px swatch and monospace hex (`Anchor → Primary (exact)`); the preview lists all 12 roles with swatches and hexes, with the Primary row highlighted and tagged **Exact**. Convention select reuses all 8 existing conventions and descriptions. Preview uses `generatePaletteFromAnchor(convention, anchorHex, { seed: stableSeed(`${anchorHex}:${convention}:${scheme}`), scheme })` where `scheme` is the active tab's light/dark ground; supporting chromatic roles take the convention's hue offsets from the anchor hue (or independent random hues for `free`) with the existing S/L templates, and neutrals are tinted from the anchor hue. `primary` is set to the normalized anchor hex without any tuning.
+- **Apply modes:** radio choice defaults to `New variation (<unique Image/Swatch name>)`, which calls `addImageVariation` (custom, unlocked, origin `image`, appended, made active). `Apply to “<active>”` writes through `applyPaletteToActive` (Base updates so auto Light/Dark follow; custom is replaced; auto tab detaches to a Custom snapshot). Applying also updates the app's current convention preference to the convention chosen in the modal and closes the modal with a success/info toast. Cancel/Esc closes without changing the project or preferences.
+- **Errors/edge cases:** non-image files, empty files, files over 25 MB, corrupt/undecodable images and fully transparent images show inline error callouts; stale async decodes are ignored via a load token and unmount ref; the last valid image remains if a replacement fails. Truncated/missing colour values are rejected. Pasted clipboard text colours outside an editable field are accepted as a convenience.
+- **Files added:** `src/shared/image.ts` (`sampleImagePixel`, `extractDominantColour`, alpha flattening), `src/renderer/components/ImageThemeModal.tsx`; **files updated:** `src/shared/colour.ts` (`parseColourValue`), `src/shared/harmony.ts` (`generatePaletteFromAnchor`), `src/shared/project.ts` (`addImageVariation`), `src/shared/types.ts` (origin `image`, image-theme result/source types), `src/renderer/components/Modal.tsx` (size `xl`), `src/renderer/App.tsx` (header entry, modal wiring, apply handler, origin description), `src/renderer/styles/app.css` (extractor UI/crosshair styles), tests, docs and screenshot capture.
+- **Images are not persisted:** autosave and project JSON store only palettes and variation metadata (`origin: 'image'`), never image bytes or data URLs.
+- **Stability / GPU:** `app.disableHardwareAcceleration()` is called in `src/main/index.ts` before the app is ready, so development, tests, screenshot capture, packaged and portable launches all use software rendering. This was added after whole-screen tiled black/banded artefacts were observed on the user's machine during GPU-accelerated automated runs. The full 17-test E2E suite, screenshot capture and packaged/portable smoke checks all pass with software rendering enabled.
+
+### 15.3 Verification (v1.2.0)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | Pass |
+| `npm test` | **107 passed** in 6 files (new `tests/unit/image.test.ts` with 10 tests; 7 new colour parsing tests; 12 new anchor-generation tests; 2 new image-variation tests) |
+| `npm run test:e2e` | **17 passed** (new `tests/e2e/image.spec.ts`: 14a–14c covering text colour, exact primary, conventions, upload/drop/paste, auto dominant, manual crosshair, errors, apply to Base/new variation, origin persistence; existing 14 scenarios still pass including 1920×1080 layout) |
+| Screenshots regenerated | `docs/screenshots/05-image-tool.png` added showing the extractor with an image, dominant extraction, crosshair and preview; 01–04 refreshed with the `From Image` header button |
+| `npm run dist` | `release/CSS-Palette-Creator-1.2.0-portable.exe` — **106.6 MB** (111,779,449 bytes), SHA-256 `EC490DB8FB5CE97145FE820A3CED4D5CC0C3FF3511C7E99AF7C481488ECD6EA9` |
+| `npm run smoke:packaged` | **Pass** — version 1.2.0 packaged app loads, starts in Jupiter Light, edits persist |
+| `npm run smoke:portable` | **Pass** — portable 1.2.0 EXE launches via CDP, starts in Jupiter Light, edits persist, no console errors |
+| Release | Tag `v1.2.0` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSS-Palette-Creator/releases/tag/v1.2.0 |

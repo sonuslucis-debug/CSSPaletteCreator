@@ -326,6 +326,35 @@ export function hasAutoKind(project: Project, kind: 'auto-light' | 'auto-dark'):
   return project.variations.some((v) => v.kind === kind);
 }
 
+/**
+ * Adds a custom variation populated from an image or flat colour swatch and makes it active.
+ * It starts unlocked and is named "Image" or "Swatch" (uniquified against existing tabs).
+ */
+export function addImageVariation(
+  project: Project,
+  palette: Palette,
+  sourceKind: 'image' | 'colour',
+): AddVariationResult & { name: string } {
+  const id = newId();
+  const name = uniqueVariationName(project, sourceKind === 'image' ? 'Image' : 'Swatch');
+  const variation: Variation = {
+    id,
+    name,
+    kind: 'custom',
+    palette: clonePalette(palette),
+    origin: 'image',
+  };
+  return {
+    variationId: id,
+    name,
+    project: {
+      ...project,
+      variations: [...project.variations, variation],
+      activeVariationId: id,
+    },
+  };
+}
+
 export function deleteVariation(project: Project, id: string): Project {
   if (id === BASE_ID) return project;
   const index = project.variations.findIndex((v) => v.id === id);

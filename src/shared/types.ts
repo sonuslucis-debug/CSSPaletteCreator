@@ -92,7 +92,7 @@ export const CONVENTION_META: Record<ConventionId, { label: string; description:
 export const VARIATION_KINDS = ['auto-light', 'auto-dark', 'custom'] as const;
 export type VariationKind = (typeof VARIATION_KINDS)[number];
 
-export const VARIATION_ORIGINS = ['auto', 'duplicate', 'random', 'empty', 'detached'] as const;
+export const VARIATION_ORIGINS = ['auto', 'duplicate', 'random', 'empty', 'detached', 'image'] as const;
 export type VariationOrigin = (typeof VARIATION_ORIGINS)[number];
 
 export interface Variation {
@@ -134,6 +134,17 @@ export interface Prefs {
   appTheme: AppTheme;
   convention: ConventionId;
   compareMode: boolean;
+}
+
+export type ImageThemeSource = 'image' | 'colour';
+
+/** Payload returned by the image/swatch modal when the user applies an extracted theme. */
+export interface ImageThemeResult {
+  palette: Palette;
+  mode: 'new' | 'active';
+  convention: ConventionId;
+  sourceKind: ImageThemeSource;
+  anchorHex: string;
 }
 
 export interface ExportFile {

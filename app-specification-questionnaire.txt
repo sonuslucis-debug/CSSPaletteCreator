@@ -22,6 +22,7 @@ STATUS:  Answers confirmed with the assistant on 2026-12-16.
          Full specification and build plan: PLAN.md
          Implemented as v1.0.0 on 2026-12-16 (see PLAN.md §13).
          v1.1.0 added per-variation rotation locks (PLAN.md §14).
+         v1.2.0 added image/swatch theme extraction (PLAN.md §15).
 ====================================================================
 
 
@@ -100,7 +101,10 @@ STATUS:  Answers confirmed with the assistant on 2026-12-16.
 >is a rich mock desktop (app window + dialog with standard widgets);
 >variations are a master Base plus automatically derived Light and Dark
 >tabs, plus custom tabs; export is one CSS custom-property file per
->variation.
+>variation. v1.2.0 adds creating a palette from an uploaded/dropped/
+>pasted image or flat colour swatch with automatic dominant-colour
+>extraction or manual crosshair sampling; the chosen colour is kept
+>exactly as primary and supporting roles follow the selected convention.
 
 3.3 What are the nice-to-have features for later?
 
