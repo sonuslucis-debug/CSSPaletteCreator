@@ -102,6 +102,8 @@ export interface Variation {
   /** Null for auto tabs (derived live from Base); a snapshot for custom tabs. */
   palette: Palette | null;
   origin: VariationOrigin;
+  /** Roles protected from edits, randomise, wheel shift and image applies on this tab. */
+  lockedRoles: RoleKey[];
 }
 
 export interface Project {
@@ -110,6 +112,8 @@ export interface Project {
   base: Palette;
   variations: Variation[];
   activeVariationId: string;
+  /** Roles protected on the master Base palette. */
+  baseLockedRoles: RoleKey[];
   /**
    * IDs of variations (or `base`) whose palettes follow wheel shifts applied to the active tab.
    * Optional when reading older project files; normalised to an array by `parseProject`.
@@ -126,6 +130,8 @@ export interface ResolvedVariation {
   kind: ResolvedKind;
   origin: VariationOrigin | 'master';
   palette: Palette;
+  /** Roles protected on this resolved tab (from Base or from the stored variation). */
+  lockedRoles: RoleKey[];
 }
 
 export type AppTheme = 'dark' | 'light';

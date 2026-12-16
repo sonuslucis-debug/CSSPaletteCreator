@@ -98,9 +98,10 @@ try {
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(outDir, '02-compare-view.png') });
 
-  // 03 — Jupiter Dark chrome with the auto Light variation selected.
+  // 03 — Jupiter Dark chrome with the auto Light variation selected and its Primary swatch locked.
   await page.locator('[data-testid="compare-toggle"]').click();
   await page.locator('[data-testid="tab-auto-light"]').click();
+  await page.locator('[data-testid="role-lock-primary"]').click();
   await page.locator('[data-testid="theme-dark"]').click();
   await page.waitForTimeout(600);
   await dismissToasts(page);

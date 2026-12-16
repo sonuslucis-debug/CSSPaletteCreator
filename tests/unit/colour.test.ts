@@ -94,6 +94,23 @@ describe('hue rotation', () => {
     }
   });
 
+  it('leaves locked roles exactly unchanged during a selective shift', () => {
+    const before = JUPITER_PALETTE;
+    const shifted = shiftPalette(before, 90, ['primary', 'text', 'border']);
+    for (const role of ['primary', 'text', 'border'] as const) {
+      expect(shifted[role], `${role} locked`).toBe(before[role]);
+    }
+    for (const role of ['secondary', 'accent', 'background', 'danger'] as const) {
+      const a = hexToHsl(before[role]);
+      const b = hexToHsl(shifted[role]);
+      expect(hueDistance(a.h + 90, b.h), `${role} shifted`).toBeLessThanOrEqual(4);
+    }
+    // Shifting with no locks behaves like the original function.
+    expect(shiftPalette(before, 90, [])).toEqual(shiftPalette(before, 90));
+    // Shifting with every role locked is the identity.
+    expect(shiftPalette(before, 137, [...ROLE_KEYS])).toEqual(before);
+  });
+
   it('accumulates shifts and returns identity at 360 degrees', () => {
     const once = shiftPalette(JUPITER_PALETTE, 90);
     const twice = shiftPalette(once, 90);

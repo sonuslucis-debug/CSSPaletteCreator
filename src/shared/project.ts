@@ -56,10 +56,11 @@ export function createDefaultProject(): Project {
     themeName: DEFAULT_THEME_NAME,
     base: clonePalette(JUPITER_PALETTE),
     variations: [
-      { id: 'auto-light', name: 'Light', kind: 'auto-light', palette: null, origin: 'auto' },
-      { id: 'auto-dark', name: 'Dark', kind: 'auto-dark', palette: null, origin: 'auto' },
+      { id: 'auto-light', name: 'Light', kind: 'auto-light', palette: null, origin: 'auto', lockedRoles: [] },
+      { id: 'auto-dark', name: 'Dark', kind: 'auto-dark', palette: null, origin: 'auto', lockedRoles: [] },
     ],
     activeVariationId: BASE_ID,
+    baseLockedRoles: [],
     rotationLockedIds: [],
   };
 }
@@ -85,6 +86,7 @@ export function resolveVariations(project: Project): ResolvedVariation[] {
       kind: 'base',
       origin: 'master',
       palette: project.base,
+      lockedRoles: [...project.baseLockedRoles],
     },
   ];
   for (const variation of project.variations) {
@@ -94,9 +96,67 @@ export function resolveVariations(project: Project): ResolvedVariation[] {
       kind: variation.kind,
       origin: variation.origin,
       palette: resolveVariationPalette(project.base, variation),
+      lockedRoles: [...variation.lockedRoles],
     });
   }
   return list;
+}
+
+// ---------------------------------------------------------------------------
+// Individual swatch (role) locks
+// ---------------------------------------------------------------------------
+
+function orderedRoles(roles: Iterable<RoleKey>): RoleKey[] {
+  const selected = new Set<RoleKey>(roles);
+  return ROLE_KEYS.filter((role) => selected.has(role));
+}
+
+export function getLockedRoles(project: Project, variationId: string): RoleKey[] {
+  if (variationId === BASE_ID) return [...project.baseLockedRoles];
+  return [...(project.variations.find((variation) => variation.id === variationId)?.lockedRoles ?? [])];
+}
+
+/**
+ * Toggles an individual role lock on Base or a variation. Locks are kept in ROLE_KEYS order.
+ * Unknown variation ids/roles leave the project unchanged.
+ */
+export function toggleRoleLock(project: Project, variationId: string, role: RoleKey): Project {
+  if (!(ROLE_KEYS as readonly string[]).includes(role)) return project;
+  if (variationId === BASE_ID) {
+    const selected = new Set(project.baseLockedRoles);
+    if (selected.has(role)) selected.delete(role);
+    else selected.add(role);
+    return { ...project, baseLockedRoles: orderedRoles(selected) };
+  }
+  let changed = false;
+  const variations = project.variations.map((variation) => {
+    if (variation.id !== variationId) return variation;
+    changed = true;
+    const selected = new Set(variation.lockedRoles);
+    if (selected.has(role)) selected.delete(role);
+    else selected.add(role);
+    return { ...variation, lockedRoles: orderedRoles(selected) };
+  });
+  if (!changed) return project;
+  return { ...project, variations };
+}
+
+/** Copies locked role values from `current` over `next`; all other roles come from `next`. */
+export function mergeLockedRoles(
+  current: Palette,
+  next: Palette,
+  lockedRoles: readonly RoleKey[],
+): Palette {
+  const merged = clonePalette(next);
+  const valid = new Set<string>(ROLE_KEYS);
+  for (const role of lockedRoles) {
+    if (valid.has(role)) merged[role] = current[role];
+  }
+  return merged;
+}
+
+export function palettesEqual(a: Palette, b: Palette): boolean {
+  return ROLE_KEYS.every((role) => a[role] === b[role]);
 }
 
 export function resolveVariation(project: Project, id: string): ResolvedVariation {
@@ -259,6 +319,7 @@ export function addVariation(
       kind: 'custom',
       palette: clonePalette(active.palette),
       origin: 'duplicate',
+      lockedRoles: [],
     };
   } else if (kind === 'random') {
     variation = {
@@ -270,6 +331,7 @@ export function addVariation(
         scheme: schemeForPalette(active.palette),
       }),
       origin: 'random',
+      lockedRoles: [],
     };
   } else if (kind === 'empty') {
     variation = {
@@ -278,6 +340,7 @@ export function addVariation(
       kind: 'custom',
       palette: clonePalette(project.base),
       origin: 'empty',
+      lockedRoles: [],
     };
   } else if (kind === 'auto-light') {
     variation = {
@@ -286,6 +349,7 @@ export function addVariation(
       kind: 'auto-light',
       palette: null,
       origin: 'auto',
+      lockedRoles: [],
     };
   } else {
     variation = {
@@ -294,6 +358,7 @@ export function addVariation(
       kind: 'auto-dark',
       palette: null,
       origin: 'auto',
+      lockedRoles: [],
     };
   }
 
@@ -343,6 +408,7 @@ export function addImageVariation(
     kind: 'custom',
     palette: clonePalette(palette),
     origin: 'image',
+    lockedRoles: [],
   };
   return {
     variationId: id,
@@ -402,6 +468,13 @@ export function parsePalette(raw: unknown): Palette {
   return palette;
 }
 
+function parseLockedRoles(raw: unknown): RoleKey[] {
+  const requested = Array.isArray(raw)
+    ? new Set(raw.filter((value): value is string => typeof value === 'string'))
+    : new Set<string>();
+  return ROLE_KEYS.filter((role) => requested.has(role));
+}
+
 function parseVariation(raw: unknown, index: number): Variation {
   if (!isRecord(raw)) throw new Error(`Variation ${index + 1} must be an object.`);
   if (typeof raw.id !== 'string' || !raw.id.trim()) {
@@ -424,11 +497,26 @@ function parseVariation(raw: unknown, index: number): Variation {
 
   const name = raw.name.replace(/\s+/g, ' ').trim().slice(0, MAX_VARIATION_NAME);
   if (!name) throw new Error(`Variation ${index + 1} has a blank name.`);
+  const lockedRoles = parseLockedRoles(raw.lockedRoles);
 
   if (kind === 'custom') {
-    return { id: raw.id, name, kind, palette: parsePalette(raw.palette), origin };
+    return {
+      id: raw.id,
+      name,
+      kind,
+      palette: parsePalette(raw.palette),
+      origin,
+      lockedRoles,
+    };
   }
-  return { id: raw.id, name, kind: kind as VariationKind, palette: null, origin };
+  return {
+    id: raw.id,
+    name,
+    kind: kind as VariationKind,
+    palette: null,
+    origin,
+    lockedRoles,
+  };
 }
 
 /** Validates and normalises untrusted project JSON (autosave or opened project file). */
@@ -467,6 +555,7 @@ export function parseProject(raw: unknown): Project {
     base,
     variations,
     activeVariationId,
+    baseLockedRoles: parseLockedRoles(raw.baseLockedRoles),
     rotationLockedIds,
   };
 }

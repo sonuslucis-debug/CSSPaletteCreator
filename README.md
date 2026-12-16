@@ -4,19 +4,19 @@ A self-contained, offline Windows desktop app for designing CSS colour palettes 
 
 ![CSS Palette Creator main window — Jupiter Light app chrome](docs/screenshots/01-main-jupiter-light.png)
 
-**Version 1.2.1** · Windows 10/11 portable EXE · Fully offline · MIT licence
+**Version 1.3.0** · Windows 10/11 portable EXE · Fully offline · MIT licence
 
 ---
 
 ## Download and run
 
-1. Download `CSS-Palette-Creator-1.2.1-portable.exe` from the repository release assets (or build it locally with `npm run dist`, output goes to `release/`).
+1. Download `CSS-Palette-Creator-1.3.0-portable.exe` from the repository release assets (or build it locally with `npm run dist`, output goes to `release/`).
 2. Double-click the EXE. It is fully portable: no installer, no admin rights and no runtime to install.
 3. The app opens in the **Jupiter Light** app chrome with the starter **Jupiter** theme and its **Base**, **Light** and **Dark** tabs.
 
 > The EXE is currently unsigned, so Windows SmartScreen may show a warning on first run. See [Known limitations](#known-limitations).
 
-Release build (v1.2.1): **106.6 MB** — SHA-256 `62A57D8F15CED0214A07EA6246B545DA968537444BF06310EA058DF1BF4E2D51`
+Release build (v1.3.0): **106.6 MB** — SHA-256 `A64432EE4154C1D05ECCA360C720AEE5030B524AD18A6D3C5CE46DD2AE1F92F9`
 
 ---
 
@@ -34,6 +34,7 @@ Release build (v1.2.1): **106.6 MB** — SHA-256 `62A57D8F15CED0214A07EA6246B545
   Live contrast badges show each role against the palette background. Invalid hex is rejected inline; 3-digit shorthand (e.g. `#abc`) is expanded.
 - **Randomise with colour conventions** — Monochromatic, Analogous, Complementary, Split-Complementary, Triadic, Tetradic, Square and Free. All chromatic roles participate in the chosen harmony; neutrals are tinted from the anchor hue. Randomising keeps the active tab's light/dark scheme.
 - **Wheel shift** — rotate every role's hue by the same angle (0–360°) using a draggable hue ring, slider, numeric field or ±1°/±15° nudge buttons. Reset restores the starting palette.
+- **Individual swatch locks (v1.3)** — every role row has a padlock button that protects that swatch on the current Base or variation tab. Locked swatches are kept unchanged by direct edits (colour picker/hex are disabled), Randomise, Wheel Shift and image-theme Apply; they are highlighted with live lock counters/hints and persist in autosave and project JSON. Rotation-locked followers respect their own swatch locks while rotating, and locking all 12 roles makes randomise/shift/image-apply safe no-ops with an explanatory message.
 - **Rotation locks** — give each variation a padlock so selected palettes travel together around the colour wheel. Locked tabs rotate by the same angle as the active palette and Reset together. Lock Base to carry the auto Light and Dark variations along on any shift, keeping light and dark themes in step.
 - **Variations as tabs** — a named overall theme plus a master **Base**, live auto-derived **Light** and **Dark** tabs, and custom tabs you can duplicate, randomise or copy from Base. Rename the theme and each variation independently; delete custom tabs with confirmation.
   - Editing, randomising or wheel-shifting an auto tab detaches it into a **Custom** snapshot so Base changes no longer overwrite it.
@@ -75,19 +76,35 @@ Release build (v1.2.1): **106.6 MB** — SHA-256 `62A57D8F15CED0214A07EA6246B545
 - Pick a colour with the swatch square or type a hex value (3 or 6 hex digits, optional `#`). Valid edits update the swatch, contrast badge, preview and autosave immediately.
 - The contrast column shows the role's WCAG contrast ratio against the palette background (or background against text for the background row). It is informational and never blocks a colour choice.
 - Editing a role while an **Auto** tab is active detaches that tab into a **Custom** variation with the same name.
+- Each row begins with a **padlock button** — see [Swatch locks](#swatch-locks-v13) below.
+
+### Swatch locks (v1.3)
+
+- Every role row has a padlock button (`Lock <Role> swatch` / `Unlock <Role> swatch`, pressed state). Locks belong to the palette you are looking at: **Base** has its own set, and each variation (auto or custom) has its own independent set. New, duplicated and image-created variations start unlocked; renaming or detaching a tab keeps its locks.
+- A locked row is highlighted, its role shows a closed padlock, the hex field and colour picker are disabled, and the panel strip shows `12 roles · N locked`. A hint under the list explains that locked swatches are kept unchanged.
+- **Locked swatches are protected from every palette change on that tab:**
+  - **Direct edits** — picker/hex are disabled; defensively, any attempted change to a locked role is ignored.
+  - **Randomise palette** — unlocked roles are regenerated, locked roles keep their existing values; the toast notes how many locked swatches were kept. If all 12 are locked, nothing is randomised and a toast explains why.
+  - **Wheel Shift** — unlocked roles rotate by the angle while locked roles stay fixed; the hint under the controls changes to e.g. `2 locked swatches stay fixed; other roles rotate.` Reset restores the whole session-start palette. If all 12 are locked, the shift controls are a no-op at 0° and the hint says to unlock one.
+  - **Image / swatch Apply** — when applying to the active tab, locked swatches keep their current values; the modal preview shows those values marked **Locked** and the apply hint lists `Locked swatches kept: …`. If every role is locked, applying to the active tab is a safe no-op with an explanatory toast. Creating a new variation from an image uses the full generated palette (new tabs start unlocked).
+  - **Rotation-locked followers** — when another tab's shift rotates a locked rotation follower, that follower's own locked swatches stay fixed while its unlocked roles rotate; Reset restores the follower snapshot.
+- Changing any swatch lock starts a fresh rotation session (angle resets to 0° while keeping the palette's current colours), so later wheel moves apply cleanly from the new lock set.
+- **Auto tabs:** Light and Dark are live-derived from Base, so Base changes still refresh auto tabs. Locks placed on an auto tab apply when that tab itself is changed (randomise/shift/edit/apply — which detaches it to Custom, preserving the locked values); Base changes still refresh it while it remains Auto. Existing auto hints note this behaviour.
+- **Persistence:** lock state is saved in `autosave.json` and project files (`baseLockedRoles` on the project and `lockedRoles` on each variation). Older project files without these fields load with no swatch locks.
 
 ### Randomise panel
 
 1. Choose a colour convention from the dropdown.
-2. Press **Randomise palette**. A new anchor hue and palette are generated for the active variation using the selected harmony.
+2. Press **Randomise palette**. A new anchor hue and palette are generated for the active variation using the selected harmony. Locked swatches keep their current colours; the toast notes how many were kept (all 12 locked → no change and an explanatory toast).
 3. The toast confirms the convention used.
 
 ### Wheel shift panel
 
-- Drag around the hue ring, move the slider, type degrees or use the ± buttons. Every role rotates by the same angle while preserving saturation and lightness.
+- Drag around the hue ring, move the slider, type degrees or use the ± buttons. Unlocked roles rotate by the same angle while preserving saturation and lightness; locked swatches stay fixed and the hint under the controls reflects the locked count.
 - **Reset** returns to the palette as it was before the current shift session (disabled at 0°).
 - Shifting an auto tab detaches it to Custom; Reset restores its original snapshot but it stays Custom.
-- Changing tab, editing a hex value or randomising starts a fresh shift session (0°).
+- Changing tab, editing a hex value, randomising, changing rotation locks or changing a swatch lock starts a fresh shift session (0°).
+- If all 12 swatches are locked the controls do not rotate the palette; unlock one to rotate.
 
 ### Create from image or swatch (v1.2)
 
@@ -99,7 +116,7 @@ Release build (v1.2.1): **106.6 MB** — SHA-256 `62A57D8F15CED0214A07EA6246B545
 6. Choose a **Colour convention** (defaults to the convention currently selected in the app) and review the 12-role **Palette preview**. The sampled/entered colour is always `primary` exactly, highlighted with **Exact** and shown in the **Anchor → Primary (exact)** readout.
 7. Choose how to apply the palette:
    - **New variation (Image / Swatch)** — default; adds a custom variation named `Image` or `Swatch` (unique-numbered if taken), makes it active, leaves it unlocked and records origin `image`.
-   - **Apply to “Base”** (or the current tab) — replaces the active palette. On Base, auto Light/Dark update automatically; on a custom tab it is replaced; on an auto tab it detaches to a Custom snapshot.
+   - **Apply to “Base”** (or the current tab) — replaces the active palette. On Base, auto Light/Dark update automatically; on a custom tab it is replaced; on an auto tab it detaches to a Custom snapshot. Any locked swatches on the active tab keep their current values: when this mode is selected the preview marks them **Locked** and the hint lists `Locked swatches kept: …` (if all 12 are locked, applying to the active tab leaves it unchanged).
 8. Press **Add “Image”** / **Apply to Base** (or Cancel / `Esc`). The chosen convention becomes the app's current convention.
 
 > Generated palettes keep the exact anchor colour as `primary`. Supporting roles follow the selected harmony offsets relative to the anchor hue, use the existing saturation/lightness templates, and the palette is built on the active tab's light or dark ground (dark on Base by default). Free convention randomises the supporting hues around the anchor. Auto Light/Dark derivation then applies as usual when Base is changed.
@@ -197,8 +214,8 @@ Requirements: Windows 10/11 x64 (for the portable EXE), Node.js ≥ 22.12 (devel
 npm install          # install dependencies (downloads the Electron runtime)
 npm run dev          # build main/preload, start Vite and launch Electron
 npm run build        # build main, preload and renderer into dist-electron/ and dist/renderer/
-npm test             # Vitest unit tests (107 tests)
-npm run test:e2e     # build, then run the 17 Playwright Electron E2E tests
+npm test             # Vitest unit tests (113 tests)
+npm run test:e2e     # build, then run the 20 Playwright Electron E2E tests
 npm run typecheck    # TypeScript type check
 npm run dist         # build the portable Windows EXE into release/
 npm run dist:dir     # unpacked Windows build for debugging
@@ -243,7 +260,7 @@ The build is self-contained: the renderer, preload, house styles, Montserrat fon
       index.html                        Loads supplied fonts + Jupiter CSS, default Light chrome
   tests/
     unit/                               Vitest tests for colour engine, derivation, project ops, export, image extraction
-    e2e/                                Playwright Electron tests (17 tests across scenarios 1–14c) with dialog stubs
+    e2e/                                Playwright Electron tests (20 tests across scenarios 1-15c) with dialog stubs
   docs/screenshots/                     README screenshots
   electron-builder.yml                  Windows portable (+ macOS/Linux) packaging config
 ```
@@ -251,8 +268,9 @@ The build is self-contained: the renderer, preload, house styles, Montserrat fon
 ### Shared data model (short version)
 
 - **Palette** — 12 canonical lowercase hex colours keyed by role.
-- **Project** — `{ schemaVersion: 1, themeName, base, variations[], activeVariationId, rotationLockedIds[] }`. `rotationLockedIds` lists the Base/variation IDs that follow wheel shifts; older files missing the field load with an empty list.
-- **Variation** — `{ id, name, kind: 'auto-light' | 'auto-dark' | 'custom', palette: null | Palette, origin }`. Auto tabs keep `palette: null` and derive live from Base; custom tabs store a snapshot. Origin is one of `auto`, `duplicate`, `random`, `empty`, `detached` or `image` (extracted from an image or flat swatch in v1.2).
+- **Project** — `{ schemaVersion: 1, themeName, base, variations[], activeVariationId, baseLockedRoles[], rotationLockedIds[] }`. `rotationLockedIds` lists the Base/variation IDs that follow wheel shifts; `baseLockedRoles` lists individually locked roles on the master Base palette. Older files missing either field load with empty lists.
+- **Variation** — `{ id, name, kind: 'auto-light' | 'auto-dark' | 'custom', palette: null | Palette, origin, lockedRoles[] }`. Auto tabs keep `palette: null` and derive live from Base; custom tabs store a snapshot. Origin is one of `auto`, `duplicate`, `random`, `empty`, `detached` or `image` (extracted from an image or flat swatch in v1.2). `lockedRoles` holds the individually locked swatches for that tab.
+- **Individual swatch locks (v1.3)** — `toggleRoleLock(project, variationId, role)` maintains `baseLockedRoles` / `variation.lockedRoles` in canonical role order; `mergeLockedRoles(current, next, lockedRoles)` copies locked values over any proposed palette; `palettesEqual` detects no-op changes; `shiftPalette(palette, degrees, lockedRoles)` leaves locked roles untouched while rotating the rest.
 - **Image / swatch extraction (v1.2)** — `parseColourValue` turns hex/`rgb()`/`hsl()` text into canonical hex; `sampleImagePixel` reads a flattened opaque pixel (transparent pixels return null); `extractDominantColour` samples strided pixels into 4096 4-bit sRGB bins, picks the most frequent bucket and averages its pixels, returning the colour, a representative pixel and share; `generatePaletteFromAnchor(convention, anchorHex, { seed, scheme })` keeps `primary` exactly equal to the anchor while supporting roles use convention hue offsets relative to the anchor hue and the usual lightness templates.
 - **Auto derivation** — Light builds a paper ground tinted by the primary hue with dark ink text and darkened chromatic roles; Dark builds an ink ground with light text and brightened chromatic roles. Hues are preserved, and neutrals are tuned iteratively toward WCAG AA text contrast against the ground and surface.
 - **Export** — one standalone `:root` file per selected variation; timestamps come from the start of the export dialog session.
@@ -266,13 +284,13 @@ See [`PLAN.md`](PLAN.md) for the full specification, design reasoning and test s
 | Check | Result |
 |---|---|
 | TypeScript (`npm run typecheck`) | Pass |
-| Unit tests (`npm test`, Vitest 5) | **107 passed** across 6 files — colour conversions/contrast/hue rotation and CSS colour parsing, 8 convention generators (hue relationships, wrapping at 0°, schemes, determinism, anchor-based generation with exact primary), Light/Dark derivation contrast and hue preservation, project mutations/validation/name rules, image-origin variations, rotation lock toggling/ordering/delete cleanup/legacy project parsing, pixel sampling/alpha flattening/dominant-colour extraction, export formatting/slug uniqueness/filename safety |
-| E2E/UI tests (`npm run test:e2e`, Playwright 1.66 + Electron 45) | **17 passed** — launch/offline/CSP/fonts, editing + validation + picker, relaunch persistence, auto Light/Dark live link + detach, all 8 randomise conventions + detach, wheel shift/nudges/slider/reset + detach, theme/variation naming + add menu, delete safety + auto re-add, compare view, CSS export + overwrite + error, project save/open/corrupt/cancel, app chrome default/toggle/persistence, 1920×1080 layout with no page or panel scrolling and Compare layout, rotation locks (toolbar/chips, follow + reset together, lock persistence across relaunch, Base locked carrying auto Light/Dark, unlocked tabs staying put, unlocked Base detaching locked auto followers), image/swatch tool (14a: flat colour parsing/validation, exact primary, convention preview, new Swatch variation + persistence; 14b: upload, automatic dominant colour, manual crosshair click/hover, auto toggle, apply to Base, invalid/corrupt/transparent image errors; 14c: pasted and dropped flat colour swatch images extract exact colours and create an Image variation) |
+| Unit tests (`npm test`, Vitest 5) | **113 passed** across 6 files — colour conversions/contrast/hue rotation and CSS colour parsing, selective hue shift with locked roles, 8 convention generators (hue relationships, wrapping at 0°, schemes, determinism, anchor-based generation with exact primary), Light/Dark derivation contrast and hue preservation, project mutations/validation/name rules, image-origin variations, rotation lock toggling/ordering/delete cleanup/legacy project parsing, individual swatch-lock toggling/order/unknown-target handling/legacy parsing/filtering/merge/equality, pixel sampling/alpha flattening/dominant-colour extraction, export formatting/slug uniqueness/filename safety |
+| E2E/UI tests (`npm run test:e2e`, Playwright 1.66 + Electron 45) | **20 passed** — launch/offline/CSP/fonts, editing + validation + picker, relaunch persistence, auto Light/Dark live link + detach, all 8 randomise conventions + detach, wheel shift/nudges/slider/reset + detach, theme/variation naming + add menu, delete safety + auto re-add, compare view, CSS export + overwrite + error, project save/open/corrupt/cancel, app chrome default/toggle/persistence, 1920×1080 layout with no page or panel scrolling and Compare layout, rotation locks, image/swatch tool (14a–14c), individual swatch locks (15a: Base pads lock/disable inputs, randomise/shift/image apply preserve locked roles, preview marks Locked, autosave + relaunch persistence; 15b: all-12-locked randomise/shift/image-apply safe no-ops, independent Base vs auto-tab locks, randomising auto Light detaches but keeps its locked Primary; 15c: rotation-locked follower rotates by its own swatch lock and resets together) |
 | Packaged smoke (`npm run smoke:packaged`) | **Pass** — packaged `win-unpacked` app loads inside `app.asar`, starts in Jupiter Light with starter palette, edits and persists autosave |
-| Portable smoke (`npm run smoke:portable`) | **Pass** — real `CSS-Palette-Creator-1.2.1-portable.exe` launches from its temp extraction, begins in Jupiter Light, edits and persists autosave, no console errors |
+| Portable smoke (`npm run smoke:portable`) | **Pass** — real `CSS-Palette-Creator-1.3.0-portable.exe` launches from its temp extraction, begins in Jupiter Light, edits and persists autosave, no console errors |
 | Offline check | E2E records every renderer request and asserts all are local `file://` URLs; production CSP has no `unsafe-eval` and no remote origins |
 
-Packaged app details: Electron 45.7.0, Chromium bundled, `asar: true`, Windows x64 portable target, **106.6 MB** (111,782,465 bytes), unsigned.
+Packaged app details: Electron 45.7.0, Chromium bundled, `asar: true`, Windows x64 portable target, **106.6 MB** (111,781,938 bytes), unsigned.
 
 ---
 
@@ -293,7 +311,7 @@ Packaged app details: Electron 45.7.0, Chromium bundled, `asar: true`, Windows x
 - **Unsigned build**: no code-signing certificate is available, so Windows SmartScreen may warn on first run, and macOS builds will need signing/notarisation.
 - **No undo/redo** in v1.
 - **Export formats**: v1 exports standalone CSS custom-property files per variation; JSON export, SCSS/LESS, Tailwind config and bundled preview HTML are possible later additions. Project JSON save/open is included for persistence.
-- **Locks**: colour-rotation locks apply to whole variation palettes; locking individual swatches against direct edits or randomise is still a planned nice-to-have.
+- **Locks**: swatch locks protect roles on the Base or variation tab where they are set. Auto Light/Dark tabs are live-derived from Base, so Base changes still refresh them; locks on an auto tab take effect when that tab itself is edited, shifted, randomised or receives an image theme (which detaches it to Custom). Colour-rotation locks continue to apply to whole variation palettes.
 - **Image/swatch extraction (v1.2)**: supported image formats are PNG, JPEG, WebP, GIF and BMP up to 25 MB (HEIC, RAW, TIFF and SVG are not decoded). Extraction uses a local 4-bit-per-channel sRGB frequency histogram that picks one dominant colour plus a representative pixel; it does not cluster an image into multiple perceptual swatches. Transparent pixels are ignored and semi-transparent pixels are composited over white. The manual crosshair is pointer-driven (hover to preview, click to select, touch drag to aim and release to select); the colour text field provides keyboard entry. Images are processed in memory only and are not stored in autosave or project files.
 - Automatically derived palettes aim for WCAG AA contrast for key text pairs, but user-edited palettes can be low contrast by choice; the app shows ratios rather than blocking edits.
 - The Compare grid and main layout are designed for 1920×1080 and above; smaller windows work with scrolling and responsive tweaks down to the 1120×680 minimum window size.

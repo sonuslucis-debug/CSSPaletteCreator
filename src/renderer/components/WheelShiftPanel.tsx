@@ -100,6 +100,7 @@ interface WheelShiftPanelProps {
   angle: number;
   variations: ResolvedVariation[];
   lockedIds: string[];
+  lockedSwatchCount: number;
   onToggleLock: (id: string) => void;
   onAngleChange: (angle: number) => void;
 }
@@ -126,6 +127,7 @@ export function WheelShiftPanel({
   angle,
   variations,
   lockedIds,
+  lockedSwatchCount,
   onToggleLock,
   onAngleChange,
 }: WheelShiftPanelProps) {
@@ -214,7 +216,13 @@ export function WheelShiftPanel({
             </button>
           </div>
           <div className="wheel-row wheel-row--footer">
-            <span className="hint">Rotates every role by the same angle.</span>
+            <span className="hint" data-testid="wheel-shift-hint">
+              {lockedSwatchCount === 0
+                ? 'Rotates every role by the same angle.'
+                : lockedSwatchCount >= 12
+                  ? 'All 12 swatches are locked — unlock one to rotate.'
+                  : `${lockedSwatchCount} locked ${lockedSwatchCount === 1 ? 'swatch stays' : 'swatches stay'} fixed; other roles rotate.`}
+            </span>
             <button
               type="button"
               className="btn btn--sm"

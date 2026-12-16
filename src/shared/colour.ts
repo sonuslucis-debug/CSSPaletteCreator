@@ -1,6 +1,6 @@
 /** Pure colour conversions, contrast helpers and hue shifting. Hex values are canonical `#rrggbb`. */
 
-import { ROLE_KEYS, type Palette } from './types';
+import { ROLE_KEYS, type Palette, type RoleKey } from './types';
 
 export interface RGB {
   r: number;
@@ -182,10 +182,20 @@ export function shiftHue(hex: string, degrees: number): string {
   return hslToHex(normalizeHue(hsl.h + degrees), hsl.s, hsl.l);
 }
 
-/** Rotates every role's hue by the same angle, preserving saturation and lightness. */
-export function shiftPalette(palette: Palette, degrees: number): Palette {
+/**
+ * Rotates roles' hues by the same angle, preserving saturation and lightness.
+ * Roles listed in `lockedRoles` are left exactly as they are.
+ */
+export function shiftPalette(
+  palette: Palette,
+  degrees: number,
+  lockedRoles: readonly RoleKey[] = [],
+): Palette {
+  const locked = new Set<RoleKey>(lockedRoles);
   const shifted = {} as Palette;
-  for (const role of ROLE_KEYS) shifted[role] = shiftHue(palette[role], degrees);
+  for (const role of ROLE_KEYS) {
+    shifted[role] = locked.has(role) ? palette[role] : shiftHue(palette[role], degrees);
+  }
   return shifted;
 }
 

@@ -97,8 +97,8 @@ describe('resolveVariationPalette', () => {
   it('resolves auto tabs live from Base and returns custom snapshots', () => {
     const base = JUPITER_PALETTE;
     const custom: Palette = { ...base, primary: '#123456' };
-    expect(resolveVariationPalette(base, { id: 'a', name: 'Light', kind: 'auto-light', palette: null, origin: 'auto' })).toEqual(deriveLight(base));
-    expect(resolveVariationPalette(base, { id: 'b', name: 'Dark', kind: 'auto-dark', palette: null, origin: 'auto' })).toEqual(deriveDark(base));
-    expect(resolveVariationPalette(base, { id: 'c', name: 'Mine', kind: 'custom', palette: custom, origin: 'duplicate' })).toEqual(custom);
+    expect(resolveVariationPalette(base, { id: 'a', name: 'Light', kind: 'auto-light', palette: null, origin: 'auto', lockedRoles: [] })).toEqual(deriveLight(base));
+    expect(resolveVariationPalette(base, { id: 'b', name: 'Dark', kind: 'auto-dark', palette: null, origin: 'auto', lockedRoles: [] })).toEqual(deriveDark(base));
+    expect(resolveVariationPalette(base, { id: 'c', name: 'Mine', kind: 'custom', palette: custom, origin: 'duplicate', lockedRoles: [] })).toEqual(custom);
   });
 });

@@ -13,6 +13,8 @@ import {
   isRotationLocked,
   MAX_THEME_NAME,
   MAX_VARIATION_NAME,
+  mergeLockedRoles,
+  palettesEqual,
   renameVariation,
   resolveVariation,
   resolveVariations,
@@ -20,6 +22,7 @@ import {
   setActiveVariation,
   slugify,
   tagLabel,
+  toggleRoleLock,
   toggleRotationLock,
   variationNameError,
   type AddVariationKind,
@@ -28,6 +31,7 @@ import { generatePalette } from '../shared/harmony';
 import {
   BASE_ID,
   CONVENTION_META,
+  ROLE_KEYS,
   type AppInfo,
   type AppTheme,
   type ConventionId,
@@ -36,6 +40,7 @@ import {
   type Prefs,
   type Project,
   type ResolvedVariation,
+  type RoleKey,
 } from '../shared/types';
 import { AboutModal } from './components/AboutModal';
 import { CompareView } from './components/CompareView';
@@ -79,6 +84,8 @@ interface ShiftSession {
   start: Record<string, Palette>;
   /** Locked variation ids (excluding the active one) that rotate explicitly with this session. */
   followerIds: string[];
+  /** Per-target swatch locks captured when the session began. */
+  lockedRolesById: Record<string, RoleKey[]>;
 }
 
 function formatTime(iso: string): string {
@@ -144,7 +151,7 @@ export default function App() {
   const shiftSession: ShiftSession =
     shift && shift.key === project.activeVariationId
       ? shift
-      : { key: project.activeVariationId, start: {}, followerIds: [], angle: 0 };
+      : { key: project.activeVariationId, start: {}, followerIds: [], lockedRolesById: {}, angle: 0 };
   const activeLocked = isRotationLocked(project, active.id);
 
   const showToast = useCallback((kind: ToastMessage['kind'], message: string) => {
@@ -293,22 +300,34 @@ export default function App() {
   // Palette editing, randomise, wheel shift
   // -------------------------------------------------------------------------
   const handlePaletteChange = (nextPalette: Palette) => {
-    setProject((previous) => applyPaletteToActive(previous, nextPalette));
+    const merged = mergeLockedRoles(active.palette, nextPalette, active.lockedRoles);
+    if (palettesEqual(merged, active.palette)) return;
+    setProject((previous) => applyPaletteToActive(previous, merged));
     setShift(null);
   };
 
   const handleRandomise = () => {
-    const nextPalette = generatePalette(prefs.convention, {
+    if (active.lockedRoles.length >= ROLE_KEYS.length) {
+      showToast('info', 'All 12 swatches are locked — unlock one to randomise.');
+      return;
+    }
+    const generated = generatePalette(prefs.convention, {
       scheme: schemeForPalette(active.palette),
     });
+    const nextPalette = mergeLockedRoles(active.palette, generated, active.lockedRoles);
     setProject((previous) => applyPaletteToActive(previous, nextPalette));
     setShift(null);
-    showToast('info', `Randomised with ${CONVENTION_META[prefs.convention].label}.`);
+    const lockedNote =
+      active.lockedRoles.length > 0
+        ? ` (${active.lockedRoles.length} locked ${active.lockedRoles.length === 1 ? 'swatch' : 'swatches'} kept)`
+        : '';
+    showToast('info', `Randomised with ${CONVENTION_META[prefs.convention].label}${lockedNote}.`);
   };
 
   const handleShift = (rawAngle: number) => {
     if (!Number.isFinite(rawAngle)) return;
     const angle = Math.min(360, Math.max(0, Math.round(rawAngle)));
+    if (active.lockedRoles.length >= ROLE_KEYS.length) return;
     const key = project.activeVariationId;
 
     let session: ShiftSession;
@@ -316,6 +335,7 @@ export default function App() {
       session = shift;
     } else {
       const start: Record<string, Palette> = { [key]: clonePalette(active.palette) };
+      const lockedRolesById: Record<string, RoleKey[]> = { [key]: [...active.lockedRoles] };
       const followerIds: string[] = [];
       // If Base rotates in this session, auto Light/Dark already follow through derivation;
       // rotating them explicitly would needlessly detach them into custom snapshots.
@@ -329,23 +349,24 @@ export default function App() {
         if (rotatesBase && auto) continue;
         followerIds.push(id);
         start[id] = clonePalette(follower.palette);
+        lockedRolesById[id] = [...follower.lockedRoles];
       }
-      session = { key, angle: 0, start, followerIds };
+      session = { key, angle: 0, start, followerIds, lockedRolesById };
     }
 
     const atZero = angle === 0 || angle === 360;
-    const rotated = (from: Palette): Palette =>
-      atZero ? clonePalette(from) : shiftPalette(from, angle);
+    const rotated = (id: string, from: Palette): Palette =>
+      atZero ? clonePalette(from) : shiftPalette(from, angle, session.lockedRolesById[id] ?? []);
 
     let nextProject = applyPaletteToVariation(
       project,
       key,
-      rotated(session.start[key] ?? active.palette),
+      rotated(key, session.start[key] ?? active.palette),
     );
     for (const id of session.followerIds) {
       const from = session.start[id];
       if (!from) continue;
-      nextProject = applyPaletteToVariation(nextProject, id, rotated(from));
+      nextProject = applyPaletteToVariation(nextProject, id, rotated(id, from));
     }
 
     setProject(nextProject);
@@ -355,6 +376,12 @@ export default function App() {
   const handleToggleRotationLock = (id: string) => {
     // Changing who follows rotation starts a fresh rotation session from the palettes as they are now.
     setProject((previous) => toggleRotationLock(previous, id));
+    setShift(null);
+  };
+
+  const handleToggleRoleLock = (role: RoleKey) => {
+    // Changing swatch locks starts a fresh rotation session from the palettes as they are now.
+    setProject((previous) => toggleRoleLock(previous, previous.activeVariationId, role));
     setShift(null);
   };
 
@@ -504,9 +531,24 @@ export default function App() {
     setPrefs((previous) => ({ ...previous, convention: result.convention }));
     const sourceLabel = result.sourceKind === 'image' ? 'image' : 'swatch';
     if (result.mode === 'active') {
-      setProject((previous) => applyPaletteToActive(previous, result.palette));
+      const nextPalette = mergeLockedRoles(active.palette, result.palette, active.lockedRoles);
+      if (palettesEqual(nextPalette, active.palette)) {
+        setModal(null);
+        showToast(
+          'info',
+          active.lockedRoles.length >= ROLE_KEYS.length
+            ? 'All 12 swatches are locked — the active palette was left unchanged.'
+            : 'The active palette is already identical — nothing changed.',
+        );
+        return;
+      }
+      setProject((previous) => applyPaletteToActive(previous, nextPalette));
       setShift(null);
-      showToast('success', `Applied the ${sourceLabel} palette to “${active.name}”.`);
+      const lockedNote =
+        active.lockedRoles.length > 0
+          ? ` ${active.lockedRoles.length} locked ${active.lockedRoles.length === 1 ? 'swatch' : 'swatches'} kept.`
+          : '';
+      showToast('success', `Applied the ${sourceLabel} palette to “${active.name}”.${lockedNote}`);
     } else {
       const added = addImageVariation(project, result.palette, result.sourceKind);
       setProject(added.project);
@@ -551,7 +593,7 @@ export default function App() {
   });
 
   const saveLabel = SAVE_LABELS[saveStatus];
-  const version = appInfo?.version ?? '1.2.1';
+  const version = appInfo?.version ?? '1.3.0';
   const canAddAutoLight = !hasAutoKind(project, 'auto-light');
   const canAddAutoDark = !hasAutoKind(project, 'auto-dark');
 
@@ -670,7 +712,9 @@ export default function App() {
                 palette={active.palette}
                 activeName={active.name}
                 activeKind={active.kind}
+                lockedRoles={active.lockedRoles}
                 onChange={handlePaletteChange}
+                onToggleRoleLock={handleToggleRoleLock}
               />
               <RandomisePanel
                 convention={prefs.convention}
@@ -683,6 +727,7 @@ export default function App() {
                 angle={shiftSession.angle}
                 variations={resolved}
                 lockedIds={project.rotationLockedIds}
+                lockedSwatchCount={active.lockedRoles.length}
                 onToggleLock={handleToggleRotationLock}
                 onAngleChange={handleShift}
               />
@@ -861,6 +906,8 @@ export default function App() {
           project={project}
           activeName={active.name}
           activeKind={active.kind}
+          activePalette={active.palette}
+          activeLockedRoles={active.lockedRoles}
           scheme={schemeForPalette(active.palette)}
           initialConvention={prefs.convention}
           onClose={() => setModal(null)}

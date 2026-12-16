@@ -12,7 +12,7 @@ import {
 import { parseColourValue } from '../../shared/colour';
 import { generatePaletteFromAnchor, type Scheme } from '../../shared/harmony';
 import { extractDominantColour, sampleImagePixel } from '../../shared/image';
-import { uniqueVariationName } from '../../shared/project';
+import { mergeLockedRoles, uniqueVariationName } from '../../shared/project';
 import {
   CONVENTION_IDS,
   CONVENTION_META,
@@ -24,6 +24,7 @@ import {
   type Palette,
   type Project,
   type ResolvedKind,
+  type RoleKey,
 } from '../../shared/types';
 import { Modal } from './Modal';
 
@@ -46,6 +47,8 @@ interface ImageThemeModalProps {
   project: Project;
   activeName: string;
   activeKind: ResolvedKind;
+  activePalette: Palette;
+  activeLockedRoles: RoleKey[];
   scheme: Scheme;
   initialConvention: ConventionId;
   onApply: (result: ImageThemeResult) => void;
@@ -66,6 +69,8 @@ export function ImageThemeModal({
   project,
   activeName,
   activeKind,
+  activePalette,
+  activeLockedRoles,
   scheme,
   initialConvention,
   onApply,
@@ -250,6 +255,14 @@ export function ImageThemeModal({
     });
   }, [anchorHex, convention, scheme]);
 
+  // When applying to the active tab, show locked swatches keeping their current colours.
+  const effectivePalette: Palette | null = useMemo(() => {
+    if (!previewPalette) return null;
+    return mode === 'active' && activeLockedRoles.length > 0
+      ? mergeLockedRoles(activePalette, previewPalette, activeLockedRoles)
+      : previewPalette;
+  }, [previewPalette, mode, activePalette, activeLockedRoles]);
+
   const suggestedName = useMemo(
     () => uniqueVariationName(project, sourceKind === 'image' ? 'Image' : 'Swatch'),
     [project, sourceKind],
@@ -416,8 +429,8 @@ export function ImageThemeModal({
   };
 
   const handleApply = () => {
-    if (!previewPalette || !anchorHex) return;
-    onApply({ palette: previewPalette, mode, convention, sourceKind, anchorHex });
+    if (!effectivePalette || !anchorHex) return;
+    onApply({ palette: effectivePalette, mode, convention, sourceKind, anchorHex });
   };
 
   const applyHint =
@@ -428,6 +441,10 @@ export function ImageThemeModal({
         : activeKind === 'custom'
           ? `Replaces the palette in “${activeName}”.`
           : `Detaches the auto “${activeName}” tab into a Custom snapshot.`;
+  const activeLockHint =
+    mode === 'active' && activeLockedRoles.length > 0
+      ? ` Locked swatches kept: ${activeLockedRoles.map((role) => ROLE_META[role].label).join(', ')}.`
+      : '';
 
   const modeHint = loadedImage
     ? autoDominant
@@ -666,28 +683,36 @@ export function ImageThemeModal({
           <div className="image-preview__head">
             <span className="control__label">Palette preview</span>
             <span className="hint">
-              {previewPalette ? `${CONVENTION_META[convention].label} · ${scheme} ground` : 'Select a colour'}
+              {effectivePalette ? `${CONVENTION_META[convention].label} · ${scheme} ground` : 'Select a colour'}
             </span>
           </div>
           <div className="image-preview__roles" data-testid="image-preview-roles" aria-live="polite">
-            {ROLE_KEYS.map((role) => (
-              <div
-                key={role}
-                className={`preview-role${role === 'primary' ? ' is-primary' : ''}`}
-                data-testid={`image-preview-role-${role}`}
-              >
-                <span
-                  className="preview-role__swatch"
-                  data-testid={`image-preview-swatch-${role}`}
-                  style={{ backgroundColor: previewPalette ? previewPalette[role] : 'transparent' }}
-                />
-                <span className="preview-role__name">{ROLE_META[role].label}</span>
-                {role === 'primary' ? <span className="preview-role__exact">Exact</span> : null}
-                <code className="preview-role__hex" data-testid={`image-preview-hex-${role}`}>
-                  {previewPalette ? previewPalette[role] : '—'}
-                </code>
-              </div>
-            ))}
+            {ROLE_KEYS.map((role) => {
+              const lockedHere = mode === 'active' && activeLockedRoles.includes(role);
+              return (
+                <div
+                  key={role}
+                  className={`preview-role${role === 'primary' ? ' is-primary' : ''}`}
+                  data-testid={`image-preview-role-${role}`}
+                >
+                  <span
+                    className="preview-role__swatch"
+                    data-testid={`image-preview-swatch-${role}`}
+                    style={{ backgroundColor: effectivePalette ? effectivePalette[role] : 'transparent' }}
+                  />
+                  <span className="preview-role__name">{ROLE_META[role].label}</span>
+                  <span
+                    className={`preview-role__exact${lockedHere ? ' is-locked' : ''}`}
+                    data-testid={role === 'primary' ? 'image-preview-primary-tag' : undefined}
+                  >
+                    {lockedHere ? 'Locked' : role === 'primary' && effectivePalette ? 'Exact' : ''}
+                  </span>
+                  <code className="preview-role__hex" data-testid={`image-preview-hex-${role}`}>
+                    {effectivePalette ? effectivePalette[role] : '—'}
+                  </code>
+                </div>
+              );
+            })}
           </div>
 
           <div className="image-apply">
@@ -716,6 +741,7 @@ export function ImageThemeModal({
             </div>
             <p className="hint" data-testid="image-apply-hint">
               {applyHint}
+              {activeLockHint}
             </p>
           </div>
         </div>

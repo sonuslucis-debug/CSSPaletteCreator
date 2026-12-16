@@ -11,10 +11,13 @@ import {
   createDefaultProject,
   DEFAULT_PREFS,
   deleteVariation,
+  getLockedRoles,
   hasAutoKind,
   isRotationLocked,
   JUPITER_PALETTE,
+  mergeLockedRoles,
   newId,
+  palettesEqual,
   parsePalette,
   parsePrefs,
   parseProject,
@@ -24,6 +27,7 @@ import {
   setActiveVariation,
   slugify,
   tagLabel,
+  toggleRoleLock,
   toggleRotationLock,
   uniqueVariationName,
   variationNameError,
@@ -43,7 +47,9 @@ describe('defaults', () => {
     expect(project.themeName).toBe('Jupiter');
     expect(project.base).toEqual(JUPITER_PALETTE);
     expect(project.activeVariationId).toBe('base');
+    expect(project.baseLockedRoles).toEqual([]);
     expect(project.rotationLockedIds).toEqual([]);
+    expect(project.variations.every((variation) => variation.lockedRoles.length === 0)).toBe(true);
     expect(project.variations.map((v) => [v.name, v.kind])).toEqual([
       ['Light', 'auto-light'],
       ['Dark', 'auto-dark'],
@@ -296,7 +302,7 @@ describe('parsePalette and parseProject', () => {
     const parsed = parseProject(raw);
     expect(parsed.themeName).toBe('Nebula Drift');
     expect(parsed.base.primary).toBe('#aabbcc');
-    expect(parsed.variations[0]).toEqual({ id: 'l1', name: 'My Light', kind: 'auto-light', palette: null, origin: 'auto' });
+    expect(parsed.variations[0]).toEqual({ id: 'l1', name: 'My Light', kind: 'auto-light', palette: null, origin: 'auto', lockedRoles: [] });
     expect(parsed.variations[1]).toMatchObject({ id: 'c1', name: 'Mine', kind: 'custom', origin: 'empty' });
     expect(parsed.variations[1]!.palette!.accent).toBe('#ffffff');
     expect(parsed.activeVariationId).toBe('base');
@@ -359,6 +365,120 @@ describe('parsePalette and parseProject', () => {
       compareMode: true,
     });
     expect(parsePrefs({ appTheme: 'neon', convention: 'bogus', compareMode: 'yes' })).toEqual(DEFAULT_PREFS);
+  });
+});
+
+describe('individual swatch (role) locks', () => {
+  it('toggles role locks on Base and variations in canonical role order, ignoring unknown targets', () => {
+    let project = createDefaultProject();
+    const lightId = autoTabId(project, 'auto-light');
+    project = toggleRoleLock(project, 'base', 'primary');
+    project = toggleRoleLock(project, 'base', 'border');
+    project = toggleRoleLock(project, lightId, 'accent');
+    project = toggleRoleLock(project, lightId, 'primary');
+    // Canonical ROLE_KEYS order: primary before accent before border.
+    expect(project.baseLockedRoles).toEqual(['primary', 'border']);
+    expect(getLockedRoles(project, 'base')).toEqual(['primary', 'border']);
+    expect(getLockedRoles(project, lightId)).toEqual(['primary', 'accent']);
+    // Other variation/rotation lock state is untouched.
+    expect(project.variations.find((v) => v.id === lightId)!.kind).toBe('auto-light');
+    expect(project.rotationLockedIds).toEqual([]);
+
+    // Unknown variation id leaves the project unchanged.
+    expect(toggleRoleLock(project, 'missing', 'text')).toBe(project);
+    expect(getLockedRoles(project, 'missing')).toEqual([]);
+
+    // Toggling again unlocks just that role.
+    project = toggleRoleLock(project, 'base', 'primary');
+    expect(project.baseLockedRoles).toEqual(['border']);
+    project = toggleRoleLock(project, lightId, 'accent');
+    expect(getLockedRoles(project, lightId)).toEqual(['primary']);
+  });
+
+  it('exposes locked roles on resolved tabs and preserves them when auto tabs detach', () => {
+    let project = createDefaultProject();
+    const lightId = autoTabId(project, 'auto-light');
+    project = toggleRoleLock(project, 'base', 'info');
+    project = toggleRoleLock(project, lightId, 'primary');
+    const resolved = resolveVariations(project);
+    expect(resolved[0]!.lockedRoles).toEqual(['info']);
+    expect(resolved[1]!.lockedRoles).toEqual(['primary']);
+    expect(resolved[2]!.lockedRoles).toEqual([]);
+
+    const detached = applyPaletteToVariation(
+      project,
+      lightId,
+      { ...resolveVariation(project, lightId).palette, accent: '#112233' },
+    );
+    const variation = detached.variations.find((v) => v.id === lightId)!;
+    expect(variation.kind).toBe('custom');
+    expect(variation.origin).toBe('detached');
+    expect(variation.lockedRoles).toEqual(['primary']);
+    expect(detached.baseLockedRoles).toEqual(['info']);
+  });
+
+  it('merges locked roles and compares palettes', () => {
+    const current: Palette = { ...JUPITER_PALETTE, primary: '#111111', accent: '#222222' };
+    const next: Palette = { ...JUPITER_PALETTE, primary: '#aaaaaa', accent: '#bbbbbb', text: '#cccccc' };
+    const merged = mergeLockedRoles(current, next, ['accent', 'primary']);
+    expect(merged.primary).toBe('#111111');
+    expect(merged.accent).toBe('#222222');
+    expect(merged.text).toBe('#cccccc');
+    expect(merged).not.toBe(next);
+    expect(current.primary).toBe('#111111');
+    // Invalid role names are ignored at runtime.
+    expect(mergeLockedRoles(current, next, ['not-a-role' as 'primary']).primary).toBe('#aaaaaa');
+    expect(palettesEqual(current, { ...current })).toBe(true);
+    expect(palettesEqual(current, next)).toBe(false);
+  });
+
+  it('starts new / duplicated / image variations unlocked and keeps locks through rename', () => {
+    let project = createDefaultProject();
+    project = toggleRoleLock(project, 'base', 'primary');
+    const dup = addVariation(project, 'duplicate', 'analogous');
+    expect(dup.project.variations.find((v) => v.id === dup.variationId)!.lockedRoles).toEqual([]);
+    const imageAdded = addImageVariation(dup.project, JUPITER_PALETTE, 'image');
+    expect(imageAdded.project.variations.find((v) => v.id === imageAdded.variationId)!.lockedRoles).toEqual([]);
+    expect(imageAdded.project.baseLockedRoles).toEqual(['primary']);
+
+    project = toggleRoleLock(project, autoTabId(project, 'auto-dark'), 'danger');
+    const renamed = renameVariation(project, autoTabId(project, 'auto-dark'), 'Midnight');
+    expect(renamed.variations.find((v) => v.name === 'Midnight')!.lockedRoles).toEqual(['danger']);
+  });
+
+  it('round-trips role locks and defaults/filters them when loading project JSON', () => {
+    let project = createDefaultProject();
+    const lightId = autoTabId(project, 'auto-light');
+    project = toggleRoleLock(project, 'base', 'text');
+    project = toggleRoleLock(project, 'base', 'primary');
+    project = toggleRoleLock(project, lightId, 'accent');
+    project = toggleRotationLock(project, 'auto-dark');
+    const parsed = parseProject(JSON.parse(JSON.stringify(project)));
+    expect(parsed.baseLockedRoles).toEqual(['primary', 'text']);
+    expect(parsed.variations.find((v) => v.id === lightId)!.lockedRoles).toEqual(['accent']);
+    expect(parsed.rotationLockedIds).toEqual(['auto-dark']);
+
+    // Legacy files without role-lock fields load with no locks.
+    const legacy = JSON.parse(JSON.stringify(project)) as Record<string, unknown> & {
+      variations: Record<string, unknown>[];
+    };
+    delete legacy.baseLockedRoles;
+    for (const variation of legacy.variations) delete variation.lockedRoles;
+    const legacyParsed = parseProject(legacy);
+    expect(legacyParsed.baseLockedRoles).toEqual([]);
+    expect(legacyParsed.variations.every((v) => v.lockedRoles.length === 0)).toBe(true);
+
+    // Invalid / duplicate lock entries are filtered and kept in canonical role order.
+    const raw = JSON.parse(JSON.stringify(project)) as Record<string, unknown> & {
+      variations: Record<string, unknown>[];
+    };
+    raw.baseLockedRoles = ['border', 'ghost', 42, 'primary', 'border', null];
+    raw.variations[0]!.lockedRoles = 'text';
+    raw.variations[1]!.lockedRoles = ['warning', 'nope', 'accent', 'warning'];
+    const filtered = parseProject(raw);
+    expect(filtered.baseLockedRoles).toEqual(['primary', 'border']);
+    expect(filtered.variations[0]!.lockedRoles).toEqual([]);
+    expect(filtered.variations[1]!.lockedRoles).toEqual(['accent', 'warning']);
   });
 });
 

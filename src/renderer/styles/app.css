@@ -249,16 +249,51 @@ code {
 
 .role-row {
   display: grid;
-  grid-template-columns: 24px minmax(66px, 1fr) 82px 54px;
+  grid-template-columns: 20px 24px minmax(54px, 1fr) 78px 46px;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-height: 27px;
   padding: 0 2px;
   border-bottom: 1px solid var(--border-faint);
 }
 
+.role-row.is-locked {
+  background: var(--accent-soft);
+}
+
 .role-row:last-child {
   border-bottom: none;
+}
+
+.role-lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.role-lock:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.role-lock[aria-pressed='true'] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.role-lock:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 
 .app input.role-swatch[type='color'] {
@@ -274,6 +309,11 @@ code {
   cursor: pointer;
   overflow: hidden;
   display: block;
+}
+
+.app input.role-swatch[type='color']:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 input.role-swatch::-webkit-color-swatch-wrapper {
@@ -314,6 +354,13 @@ input.role-swatch::-moz-color-swatch {
   border-color: var(--danger);
   outline: 1px solid var(--danger);
   outline-offset: 0;
+}
+
+.app input.role-hex[type='text']:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  -webkit-text-fill-color: var(--text);
+  background: var(--surface-sunken);
 }
 
 .role-name {
@@ -2862,7 +2909,8 @@ input.role-swatch::-moz-color-swatch {
   }
 
   .role-row {
-    grid-template-columns: 24px minmax(56px, 1fr) 78px 50px;
+    grid-template-columns: 20px 24px minmax(48px, 1fr) 74px 44px;
+    gap: 4px;
   }
 }
 

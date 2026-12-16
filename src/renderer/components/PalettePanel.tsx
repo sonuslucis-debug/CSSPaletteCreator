@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import { normalizeHex } from '../../shared/colour';
 import { contrastAgainstBackground } from '../../shared/project';
 import { ROLE_KEYS, ROLE_META, type Palette, type ResolvedKind, type RoleKey } from '../../shared/types';
+import { LockIcon } from './LockIcon';
 
 interface RoleRowProps {
   role: RoleKey;
   value: string;
   palette: Palette;
+  locked: boolean;
   onChange: (next: Palette) => void;
+  onToggleLock: () => void;
 }
 
 function ratioClass(ratio: number): string {
@@ -16,7 +19,7 @@ function ratioClass(ratio: number): string {
   return 'ratio--low';
 }
 
-function RoleRow({ role, value, palette, onChange }: RoleRowProps) {
+function RoleRow({ role, value, palette, locked, onChange, onToggleLock }: RoleRowProps) {
   const meta = ROLE_META[role];
   const [draft, setDraft] = useState(value);
 
@@ -54,14 +57,35 @@ function RoleRow({ role, value, palette, onChange }: RoleRowProps) {
   };
 
   return (
-    <div className="role-row" data-role={role} data-testid={`role-row-${role}`}>
+    <div
+      className={`role-row${locked ? ' is-locked' : ''}`}
+      data-role={role}
+      data-locked={locked ? 'true' : 'false'}
+      data-testid={`role-row-${role}`}
+    >
+      <button
+        type="button"
+        className="role-lock"
+        aria-pressed={locked}
+        aria-label={`${locked ? 'Unlock' : 'Lock'} ${meta.label} swatch`}
+        title={
+          locked
+            ? `${meta.label} is locked — kept unchanged by edits, randomise, wheel shift and image apply. Click to unlock.`
+            : `Lock ${meta.label} so edits, randomise, wheel shift and image apply leave it unchanged.`
+        }
+        onClick={onToggleLock}
+        data-testid={`role-lock-${role}`}
+      >
+        <LockIcon locked={locked} size={11} />
+      </button>
       <input
         type="color"
         className="role-swatch"
         value={value}
         onChange={(event) => handlePickerChange(event.target.value)}
+        disabled={locked}
         aria-label={`${meta.label} colour picker`}
-        title={`Pick ${meta.label.toLowerCase()} colour`}
+        title={locked ? `${meta.label} is locked — unlock to change` : `Pick ${meta.label.toLowerCase()} colour`}
       />
       <span className="role-name" title={meta.cssVar}>
         {meta.label}
@@ -79,11 +103,13 @@ function RoleRow({ role, value, palette, onChange }: RoleRowProps) {
             event.currentTarget.blur();
           }
         }}
+        disabled={locked}
         spellCheck={false}
         autoComplete="off"
         maxLength={7}
         aria-label={`${meta.label} hex`}
         aria-invalid={invalid}
+        title={locked ? `${meta.label} is locked — unlock to change` : undefined}
         data-testid={`hex-${role}`}
       />
       {invalid ? (
@@ -103,26 +129,57 @@ interface PalettePanelProps {
   palette: Palette;
   activeName: string;
   activeKind: ResolvedKind;
+  lockedRoles: RoleKey[];
   onChange: (next: Palette) => void;
+  onToggleRoleLock: (role: RoleKey) => void;
 }
 
-export function PalettePanel({ palette, activeName, activeKind, onChange }: PalettePanelProps) {
+export function PalettePanel({
+  palette,
+  activeName,
+  activeKind,
+  lockedRoles,
+  onChange,
+  onToggleRoleLock,
+}: PalettePanelProps) {
   const isAuto = activeKind === 'auto-light' || activeKind === 'auto-dark';
+  const lockedCount = lockedRoles.length;
+  const autoHint =
+    lockedCount > 0
+      ? `Auto-derived from Base. Changes detach to Custom and keep ${lockedCount === 1 ? 'the locked swatch' : `${lockedCount} locked swatches`}; Base changes still refresh it.`
+      : 'Auto-derived from Base. Editing a role turns this tab into a custom variation.';
   return (
     <section className="panel palette-panel" aria-labelledby="palette-panel-title">
       <div className="panel__strip">
         <span id="palette-panel-title">Palette — {activeName}</span>
-        <span className="panel__count">{ROLE_KEYS.length} roles</span>
+        <span className="panel__count">
+          {lockedCount > 0 ? `${ROLE_KEYS.length} roles · ${lockedCount} locked` : `${ROLE_KEYS.length} roles`}
+        </span>
       </div>
       <div className="panel__body panel__body--compact">
         <div className="role-list" role="group" aria-label="Palette colour roles">
           {ROLE_KEYS.map((role) => (
-            <RoleRow key={role} role={role} value={palette[role]} palette={palette} onChange={onChange} />
+            <RoleRow
+              key={role}
+              role={role}
+              value={palette[role]}
+              palette={palette}
+              locked={lockedRoles.includes(role)}
+              onChange={onChange}
+              onToggleLock={() => onToggleRoleLock(role)}
+            />
           ))}
         </div>
         {isAuto ? (
           <p className="hint" data-testid="auto-edit-hint">
-            Auto-derived from Base. Editing a role turns this tab into a custom variation.
+            {autoHint}
+          </p>
+        ) : null}
+        {!isAuto && lockedCount > 0 ? (
+          <p className="hint" data-testid="role-lock-hint">
+            {lockedCount === ROLE_KEYS.length
+              ? 'All 12 swatches are locked — unlock one to randomise or rotate.'
+              : `${lockedCount} locked ${lockedCount === 1 ? 'swatch is' : 'swatches are'} kept unchanged by edits, randomise, wheel shift and image apply.`}
           </p>
         ) : null}
       </div>

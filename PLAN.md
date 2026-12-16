@@ -1,6 +1,6 @@
 # CSS Palette Creator — Specification & Build Plan
 
-**Status:** Implemented and verified — v1.2.1 (2026-12-16; rotation locks, image/swatch theme extraction and click-to-select crosshair fix)
+**Status:** Implemented and verified — v1.3.0 (2026-12-16; rotation locks, image/swatch theme extraction, click-to-select crosshair and individual swatch locks)
 **Date:** 2026-12-16
 **Repository:** https://github.com/sonuslucis-debug/CSS-Palette-Creator (private, MIT)
 
@@ -19,6 +19,7 @@
 | Variations | Master **Base** palette + auto-derived **Light** and **Dark** tabs + user-created custom tabs; Compare view |
 | Rotation locks (v1.1) | Per-variation padlock; locked tabs rotate by the same angle as the active palette and Reset with it, so selected palettes (e.g. Base, Light, Dark and custom variants) travel together |
 | Image / swatch extraction (v1.2) | **From Image** dialog: upload/drop/paste an image or flat swatch (PNG/JPEG/WebP/GIF/BMP ≤ 25 MB), automatic dominant-colour extraction and manual crosshair pixel sampling, or hex/rgb/hsl text entry; anchor colour kept **exact** as `primary`, supporting roles follow the selected convention; apply as a new custom variation (`Image` / `Swatch`) or to the active tab; images stay local and are never stored |
+| Individual swatch locks (v1.3) | Padlock on every role row per Base/variation; locked swatches are kept unchanged by direct edits (inputs disabled), Randomise, Wheel Shift and image apply; rotation-locked followers honour their own swatch locks; counters/hints show locked state; all-12-locked operations are safe no-ops; persisted in `baseLockedRoles` / `variation.lockedRoles` |
 | Storage | Debounced autosave to OS app-data (`%APPDATA%` / Application Support) + explicit Save/Open `project.json` via native dialogs |
 | Export | One `.css` file per selected variation, containing `:root` CSS custom properties |
 | App styling | Supplied Jupiter Dark / Light house style (default: Jupiter Light), self-hosted Montserrat, supplied logo |
@@ -58,6 +59,7 @@
 9. **App chrome themes** — toggle the app's own chrome between the supplied Jupiter Dark and Light house styles (persisted).
 10. **About dialog** — logo, version, credits, licence and offline statement.
 11. **Image / swatch extraction (v1.2)** — create a convention-based palette around an exact anchor colour from an uploaded, dropped or pasted image or flat colour swatch: automatic dominant-colour extraction plus a manual crosshair sampler and hex/rgb/hsl text entry, with live 12-role preview and New variation / Apply to active options.
+12. **Individual swatch locks (v1.3)** — lock any role on Base or a variation so it stays unchanged through direct edits, randomise, wheel shift, rotation-follower shifts and image-theme applies, with per-tab lock state saved in autosave/project files.
 
 ### 2.2 Out of scope
 
@@ -70,11 +72,11 @@
 
 ### 2.3 Nice-to-haves for later
 
-- Lock individual swatches against randomise/shift.
 - Additional export formats: JSON tokens, SCSS/LESS variables, Tailwind config.
 - Export preview HTML bundle; project JSON export shortcut.
 - macOS signed/notarised DMG; Windows code signing.
 - Optional GitHub Actions CI running unit and Playwright tests.
+- (Implemented in v1.3.0: individual swatch locks against randomise/shift/edit; rotation locks v1.1; image/swatch extraction v1.2.)
 
 ---
 
@@ -167,6 +169,7 @@ interface Project {
   base: Palette;                  // master palette, always present
   variations: Variation[];        // excludes Base; order = tab order
   activeVariationId: string;      // "base" or a variation id
+  baseLockedRoles: RoleKey[];     // individually locked swatches on Base (v1.3)
   rotationLockedIds: string[];    // ids ("base" or variation ids) that follow wheel shifts
 }
 
@@ -177,6 +180,7 @@ interface Variation {
   palette: Palette | null;        // null for auto tabs (computed live from base);
                                   // snapshot palette for custom tabs
   origin: 'duplicate' | 'random' | 'empty' | 'detached' | 'image';
+  lockedRoles: RoleKey[];         // individually locked swatches on this tab (v1.3)
 }
 ```
 
@@ -249,7 +253,22 @@ Role mapping: `primary` anchors at `h`; `secondary`, `accent`, `success`, `warni
   - If Base is not rotating and the active tab is custom, a locked auto Light/Dark follower is rotated explicitly via `applyPaletteToVariation`, which detaches it into a `CUSTOM` snapshot (same behaviour as directly editing an auto tab). Lock state is kept on that variation.
   - A locked custom follower (or detached auto follower) is written via `applyPaletteToVariation` to `shiftPalette(itsSnapshot, A)`. Unknown/removed ids are ignored. Lock toggles list ids in tab order; deleting a custom variation removes its lock; new variations start unlocked.
 
-### 5.4 Contrast helpers
+### 5.4 Individual swatch locks (v1.3)
+
+- **Model helpers (`src/shared/project.ts`, `src/shared/colour.ts`):**
+  - `toggleRoleLock(project, variationId, role)` adds/removes a role from `baseLockedRoles` (for `'base'`) or the matching variation's `lockedRoles`, always stored in canonical `ROLE_KEYS` order; unknown ids/roles return the project unchanged. `getLockedRoles(project, id)` returns a copy.
+  - `mergeLockedRoles(current, next, lockedRoles)` returns a clone of `next` with locked roles copied from `current`; `palettesEqual(a, b)` compares all 12 roles. Used defensively in direct edit, randomise, image apply and preview code.
+  - `shiftPalette(palette, degrees, lockedRoles = [])` rotates each role's HSL hue unless that role is in `lockedRoles`, in which case its hex is copied exactly. With no locks it behaves identically to the original function; with all 12 locked it is the identity.
+  - `ResolvedVariation` exposes `lockedRoles` from Base/variation so UI and rotation sessions can read them; `parseProject` normalises `baseLockedRoles` and each variation's `lockedRoles` with missing/invalid/duplicate values dropped and legacy files defaulting to `[]`.
+- **Per-tab semantics:** locks belong to the palette being viewed — Base has its own set; each variation (auto or custom) has an independent set. New, duplicated and image-created variations start unlocked; rename and auto-detach preserve locks; deleting a variation removes its locks with it.
+- **Operations:**
+  - Direct hex/picker edits: inputs are disabled for locked roles; `handlePaletteChange` merges locks and ignores no-op changes.
+  - Randomise: generates a palette then merges locked roles from the active tab; if all 12 roles are locked nothing changes and an explanatory toast is shown; the toast notes locked swatches kept.
+  - Wheel Shift: a shift session records each target's `lockedRoles` at session start (`lockedRolesById`) and rotates via `shiftPalette(snapshot, angle, locks)`; Reset restores snapshots exactly. If all 12 active roles are locked, angle changes are ignored (hint explains). Rotation-locked followers rotate using their own locks. Toggling any swatch lock starts a fresh rotation session (angle 0°, current colours preserved).
+  - Image/swatch tool: when applying to the active tab, the modal computes the effective preview by merging active locked roles (`activePalette`, `activeLockedRoles`) — locked rows display **Locked**, the apply hint lists `Locked swatches kept: …`, and the Apply payload already contains those preserved values; App merges defensively and short-circuits when the result equals the active palette (all locked safe no-op toast). New-variation image apply remains fully unlocked.
+  - Auto Light/Dark caveat: while a tab stays Auto it is live-derived from Base, so Base changes refresh it regardless of locks placed on the auto tab; locks on an auto tab apply when that tab itself is edited/shifted/randomised/receives an image theme (which detaches it to Custom and preserves the locked values). UI auto hint explains this.
+
+### 5.5 Contrast helpers
 
 - WCAG relative luminance and contrast ratio used by derivation and by palette role badges (optional contrast warning indicator if text/background drops below 4.5:1).
 
@@ -290,6 +309,7 @@ Role mapping: `primary` anchors at `h`; `secondary`, `accent`, `success`, `warni
 ```
 
 - **Palette panel:** 12 rows: colour swatch (native `<input type="color">` styled as a 24 px square), role label, hex input, and contrast indicator against background/surface. Invalid hex shows an inline error and does not change state. When an auto tab is edited, the first edit converts it to a custom variation and updates the tag.
+- **Individual swatch locks (v1.3):** each role row begins with a 20×24 padlock button (`aria-pressed`, `aria-label` Lock/Unlock `<Role>` swatch, `data-testid="role-lock-<role>"`). Locked rows have `data-locked="true"` and an accent-tinted background; colour picker and hex input are disabled. Panel strip count reads `12 roles · N locked`; a hint below the list shows locked count or an all-12-locked explanation. Wheel Shift hint switches to `N locked swatch(es) stay fixed; other roles rotate.` or the all-locked message. Tooltips explain lock behaviour.
 - **Randomise panel:** convention `<select>` (plus short description of current convention) and a "Randomise" button. Each click applies immediately to the active variation (detaching auto tabs).
 - **Wheel Shift panel:** circular hue wheel (SVG) showing the hue ring and markers for chromatic roles; draggable rotation handle; range slider (`0–360°` cumulative shift for the current session); numeric angle input; `−15°`, `−1°`, `+1°`, `+15°` nudge buttons; and `Reset`. Live preview while dragging, commit on release/change.
 - **Rotation locks (v1.1):** a padlock toggle button in the variation toolbar (`Lock` / `Locked`, `aria-pressed`) controls the active tab; a **Follow rotation** section in the Wheel Shift panel lists every tab as a lock chip (padlock + name, `aria-pressed`) with a locked count and hint. Locked tabs show a small padlock icon on their tab. The hint reads "Locked tabs rotate with the active palette. Lock Base to carry auto Light and Dark along on any shift." Changing any lock resets the wheel angle to 0° while keeping the current colours.
@@ -412,6 +432,7 @@ Every mock colour is applied by scoping CSS custom properties on the preview roo
 - Light/Dark derivation: deterministic; lightness ordering; key contrast ratio thresholds (`text`/`background`, `text`/`surface`).
 - Wheel shift: +90°, −45°, 360° (identity), repeat accumulation, hue relation invariance, Reset snapshot.
 - Rotation locks: default empty, toggle add/remove, tab-order normalisation, unknown ids ignored, delete cleanup, explicit `applyPaletteToVariation` for Base/custom/auto-detach/unknown, project JSON round-trip, legacy files without locks, invalid lock entries filtered.
+- Individual swatch locks (v1.3): default Base/variation lock arrays empty; toggleRoleLock add/remove on Base and variations with canonical role order, unknown variation ignored; resolved tabs expose lockedRoles; auto detach preserves lockedRoles; mergeLockedRoles copies only locked roles and ignores invalid names; palettesEqual; new/duplicated/image variations start unlocked; rename preserves locks; selective shiftPalette leaves locked roles exact while shifting others, no-lock parity and all-locked identity; project JSON round-trip, legacy missing fields default empty, invalid/duplicate lock entries filtered and ordered.
 - Image/swatch extraction (v1.2): CSS colour text parsing (hex, rgb/rgba comma/space/percent, hsl/hsla with deg/alpha); `generatePaletteFromAnchor` exact primary for every convention, deterministic seeds, relative hue offsets from anchor hue including wrap-around, dark/light ground defaulting, free and achromatic anchors, invalid anchor rejection; pixel sampling bounds, transparent skip (alpha < 16), semi-transparent flatten over white, dominant colour exact on flat swatches, majority bucket, bucket averaging, stride sampling on large images, all-transparent/empty returns null; `addImageVariation` naming/origin/lock defaults and JSON round-trip with origin fallback.
 - Slugify/unique export naming; CSS template formatting; project schema validation/migration/rejection; corrupt autosave fallback.
 
@@ -435,6 +456,7 @@ Launch the built/dev Electron app via `_electron.launch`, each test on a fresh t
 13. **Default app theme:** a fresh install starts in the Jupiter Light house style; the toggle switches to Dark and the choice persists after relaunch.
 14. **Rotation locks (v1.1):** toolbar lock toggle and Wheel Shift lock chips toggle and persist across relaunch (autosave `rotationLockedIds`); shifting Base rotates locked custom followers and auto Light/Dark follow via Base while staying Auto; Reset restores active and locked followers together; locking Base makes a custom shift rotate Base and carry auto Light/Dark without detaching; unlocking a tab stops it following; with Base unlocked, locked auto tabs follow a custom shift by detaching into shifted Custom snapshots; lock icons show on locked tabs.
 15. **Image/swatch tool (v1.2, scenarios 14a–14c):** 14a flat colour text entry/inline validation, exact primary preview, convention selection and relative hue offsets, creating a unique custom `Swatch` variation with origin `image`, autosave/prefs persistence; 14b file upload, non-image/corrupt/fully-transparent errors, automatic dominant-colour extraction on a two-colour image, manual crosshair click/hover sampling (position, anchor, mode tag), re-enabling auto dominant, triadic prefixed off the anchor, applying to active Base while auto Light/Dark remain auto; 14c clipboard image paste and drag-and-drop replace with flat swatch images, exact primary from both, creating an `Image` variation with origin `image` in autosave.
+16. **Individual swatch locks (v1.3, scenarios 15a–15c):** 15a locking Base Primary/Accent disables picker/hex, updates counters/hints, randomise preserves locked roles and changes others with toast note, 60° shift rotates only unlocked roles and Reset restores, image apply active preview marks locked roles **Locked**, lists `Locked swatches kept: Primary, Accent.` and keeps their values, autosave holds `baseLockedRoles`, relaunch restores pressed locks/disabled inputs and locked values still survive randomise; 15b all-12-locked Base blocks randomise (toast), ignores shift input at 0°, leaves active image apply unchanged with safe toast and unlocks cleanly, Base vs auto Light locks are independent, locking Primary on auto Light and randomising detaches to Custom while keeping the locked Primary value (`lockedRoles: ['primary']` in autosave); 15c rotation-locked custom follower with locked Accent rotates only unlocked roles under Base's 45° shift and resets with Base.
 
 ### 9.3 Must-pass acceptance criteria
 
@@ -625,3 +647,37 @@ Allow an image or flat colour swatch to be uploaded/pasted into the app and extr
 | `npm run smoke:packaged` | **Pass** — version 1.2.1 packaged app loads, starts in Jupiter Light, edits persist |
 | `npm run smoke:portable` | **Pass** — portable 1.2.1 EXE launches via CDP, starts in Jupiter Light, edits persist, no console errors |
 | Release | Tag `v1.2.1` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSS-Palette-Creator/releases/tag/v1.2.1 |
+
+---
+
+## 17. v1.3.0 feature addition — individual swatch locks (2026-12-16)
+
+### 17.1 Request
+
+The user requested individual swatch locks; the remaining nice-to-haves are deferred until after they have tested the app on their main PC. This implements per-role padlocks that protect individual swatches from changes, complementing the whole-palette rotation locks added in v1.1.0.
+
+### 17.2 Behaviour implemented
+
+- **Per-role padlock UI:** every role row in the Palette panel now starts with a lock button (`LockIcon`, `aria-pressed`, accessible label `Lock`/`Unlock <Role> swatch`, test id `role-lock-<role>`). Locked rows are tinted (`data-locked="true"`), show the closed padlock, and disable both the native colour picker and hex input with explanatory titles. The panel strip count becomes `12 roles · N locked`, a new `role-lock-hint` explains protection/all-locked state, and the Wheel Shift hint updates to `N locked swatch(es) stay fixed; other roles rotate.` or the all-12-locked message.
+- **Per-tab ownership:** Base has `baseLockedRoles`; every variation (auto or custom) has `lockedRoles`; both are `RoleKey[]` stored in canonical `ROLE_KEYS` order. New, duplicated and image-created variations start unlocked; rename and auto-detach preserve locks; variation deletion removes its locks with the variation.
+- **Protected operations:**
+  - *Direct edits:* picker/hex disabled; `handlePaletteChange` defensively runs `mergeLockedRoles` and ignores no-op changes.
+  - *Randomise:* generated palette is merged with active locked roles; toast notes `N locked swatch(es) kept`; all 12 locked → no change and an explanatory toast.
+  - *Wheel Shift:* `ShiftSession.lockedRolesById` captures each target's locks at session start; rotation calls `shiftPalette(from, angle, locks)`, leaving locked roles fixed while unlocked roles rotate; Reset restores exact session-start palettes; rotation-locked followers rotate using their own locks (auto followers that follow via Base still derive from Base). All 12 active roles locked → shift input ignored at 0°, hint explains. Toggling any swatch lock starts a fresh rotation session (angle 0°, colours preserved).
+  - *Image/swatch tool:* `ImageThemeModal` receives `activePalette` and `activeLockedRoles`; when Apply mode is the active tab, the preview uses `mergeLockedRoles(activePalette, previewPalette, activeLockedRoles)`, locked rows show **Locked** instead of **Exact**, and the hint appends `Locked swatches kept: <Role names>.`. The Apply payload carries those effective values; `handleImageThemeApply` merges defensively and short-circuits to a safe no-op toast if the effective palette equals the active palette (e.g. all 12 locked). New-variation image applies remain fully generated and unlocked.
+- **Auto Light/Dark caveat:** auto tabs remain live-derived from Base; Base changes refresh them independently of locks placed on the auto tab. Locks on an auto tab apply when that tab itself is changed (randomise/shift/edit/apply), which detaches it to Custom while keeping its locked values. The existing auto-tab hint and README/PLAN copy explain this.
+- **Persistence / compatibility:** `parseProject` normalises `baseLockedRoles` and per-variation `lockedRoles`, dropping non-string/unknown/duplicate entries and ordering canonically; files missing these fields (all earlier versions) load with empty locks. Save/Open and autosave round-trip tested.
+- **Files touched:** `src/shared/types.ts` (`Project.baseLockedRoles`, `Variation.lockedRoles`, `ResolvedVariation.lockedRoles`), `src/shared/colour.ts` (`shiftPalette` optional locked roles), `src/shared/project.ts` (`toggleRoleLock`, `getLockedRoles`, `mergeLockedRoles`, `palettesEqual`, parse/default/add-variation/resolve updates), `src/renderer/components/PalettePanel.tsx` (lock column, disabled inputs, hints), `WheelShiftPanel.tsx` (locked count hint), `ImageThemeModal.tsx` (effective preview, Locked tag, apply hint suffix), `App.tsx` (lock handler, protected edit/randomise/shift/image apply, new props), `styles/app.css` (5-column role row, lock button, locked row/disabled input styling, responsive columns), unit tests (`project.test.ts`, `colour.test.ts`, `derive.test.ts` fixture), new `tests/e2e/swatch-locks.spec.ts` (15a–15c), README/PLAN/questionnaire, version bump to 1.3.0.
+
+### 17.3 Verification (v1.3.0)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | Pass |
+| `npm test` | **113 passed** in 6 files (new role-lock tests: 5 in `project.test.ts`, selective shift in `colour.test.ts`) |
+| `npm run test:e2e` | **20 passed** (new `tests/e2e/swatch-locks.spec.ts` 15a–15c; existing 17 scenarios pass with software rendering and updated layout) |
+| Screenshots regenerated | `docs/screenshots/` refreshed at v1.3.0 showing the per-row padlock column and locked-state hint/controls |
+| `npm run dist` | `release/CSS-Palette-Creator-1.3.0-portable.exe` — **106.6 MB** (111,781,938 bytes), SHA-256 `A64432EE4154C1D05ECCA360C720AEE5030B524AD18A6D3C5CE46DD2AE1F92F9` |
+| `npm run smoke:packaged` | **Pass** — version 1.3.0 packaged app loads, starts in Jupiter Light, edits persist |
+| `npm run smoke:portable` | **Pass** — portable 1.3.0 EXE launches via CDP, starts in Jupiter Light, edits persist, no console errors |
+| Release | Tag `v1.3.0` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSS-Palette-Creator/releases/tag/v1.3.0 |
