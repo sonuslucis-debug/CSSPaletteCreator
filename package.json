@@ -1,0 +1,47 @@
+{
+  "name": "css-palette-creator",
+  "productName": "CSS Palette Creator",
+  "version": "1.0.0",
+  "description": "Offline desktop app for creating, varying, comparing and exporting CSS colour palettes.",
+  "author": "Sonus Lucis",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev": "npm run build:electron && concurrently -k \"vite --port 5173 --strictPort\" \"wait-on tcp:127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "build:electron": "node scripts/build-electron.mjs",
+    "build:renderer": "vite build",
+    "build": "npm run build:electron && npm run build:renderer",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "npm run build && playwright test",
+    "dist:dir": "npm run build && electron-builder --dir --win --x64",
+    "dist": "npm run build && electron-builder --win portable --x64",
+    "shots": "node scripts/capture-screenshots.mjs",
+    "smoke:packaged": "node scripts/smoke-packaged.mjs",
+    "smoke:portable": "node scripts/smoke-portable.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "wait-on": "^9.5.1"
+  }
+}

@@ -1,0 +1,32 @@
+appId: com.sonuslucis.csspalettecreator
+productName: CSS Palette Creator
+copyright: Copyright © 2026 Sonus Lucis
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist-electron/**/*
+  - dist/renderer/**/*
+  - '!dist/renderer/**/*.ai'
+  - package.json
+asar: true
+win:
+  target:
+    - target: portable
+      arch:
+        - x64
+  icon: build/icon.png
+  artifactName: CSS-Palette-Creator-${version}-portable.${ext}
+portable:
+  artifactName: CSS-Palette-Creator-${version}-portable.${ext}
+mac:
+  target:
+    - dmg
+    - zip
+  category: public.app-category.developer-tools
+  icon: build/icon.png
+linux:
+  target:
+    - AppImage
+  category: Graphics
+  icon: build/icon.png
