@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AddVariationKind } from '../../shared/project';
 import { CONVENTION_META, type ConventionId, type ResolvedVariation } from '../../shared/types';
+import { LockIcon } from './LockIcon';
 
 interface VariationTabsProps {
   variations: ResolvedVariation[];
   activeId: string;
+  lockedIds: string[];
   convention: ConventionId;
   canAddAutoLight: boolean;
   canAddAutoDark: boolean;
@@ -15,6 +17,7 @@ interface VariationTabsProps {
 export function VariationTabs({
   variations,
   activeId,
+  lockedIds,
   convention,
   canAddAutoLight,
   canAddAutoDark,
@@ -52,6 +55,7 @@ export function VariationTabs({
         {variations.map((variation) => {
           const selected = variation.id === activeId;
           const auto = variation.kind === 'auto-light' || variation.kind === 'auto-dark';
+          const locked = lockedIds.includes(variation.id);
           return (
             <button
               key={variation.id}
@@ -59,13 +63,19 @@ export function VariationTabs({
               role="tab"
               id={`tab-${variation.id}`}
               aria-selected={selected}
-              className={`var-tab${selected ? ' is-active' : ''}`}
+              className={`var-tab${selected ? ' is-active' : ''}${locked ? ' is-locked' : ''}`}
               data-variation-id={variation.id}
               data-testid={`tab-${variation.id}`}
+              data-locked={locked ? 'true' : 'false'}
               onClick={() => onSelect(variation.id)}
-              title={`${variation.name} (${variation.kind === 'base' ? 'master' : auto ? 'auto' : 'custom'})`}
+              title={`${variation.name} (${variation.kind === 'base' ? 'master' : auto ? 'auto' : 'custom'})${locked ? ' · follows rotation' : ''}`}
             >
               <span className="var-tab__name">{variation.name}</span>
+              {locked ? (
+                <span className="var-tab__lock" data-testid={`tab-lock-${variation.id}`}>
+                  <LockIcon locked size={10} />
+                </span>
+              ) : null}
               {auto ? <span className="var-tab__dot" aria-hidden="true" /> : null}
             </button>
           );

@@ -2,7 +2,7 @@ import type { AppInfo } from '../../shared/types';
 import { Modal } from './Modal';
 
 export function AboutModal({ appInfo, onClose }: { appInfo: AppInfo | null; onClose: () => void }) {
-  const version = appInfo?.version ?? '0.1.0';
+  const version = appInfo?.version ?? '1.1.0';
   return (
     <Modal title="About CSS Palette Creator" onClose={onClose} size="sm" testId="about-modal">
       <div className="about">

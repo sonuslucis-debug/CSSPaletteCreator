@@ -4,19 +4,19 @@ A self-contained, offline Windows desktop app for designing CSS colour palettes 
 
 ![CSS Palette Creator main window — Jupiter Light app chrome](docs/screenshots/01-main-jupiter-light.png)
 
-**Version 1.0.0** · Windows 10/11 portable EXE · Fully offline · MIT licence
+**Version 1.1.0** · Windows 10/11 portable EXE · Fully offline · MIT licence
 
 ---
 
 ## Download and run
 
-1. Download `CSS-Palette-Creator-1.0.0-portable.exe` from the repository release assets (or build it locally with `npm run dist`, output goes to `release/`).
+1. Download `CSS-Palette-Creator-1.1.0-portable.exe` from the repository release assets (or build it locally with `npm run dist`, output goes to `release/`).
 2. Double-click the EXE. It is fully portable: no installer, no admin rights and no runtime to install.
 3. The app opens in the **Jupiter Light** app chrome with the starter **Jupiter** theme and its **Base**, **Light** and **Dark** tabs.
 
 > The EXE is currently unsigned, so Windows SmartScreen may show a warning on first run. See [Known limitations](#known-limitations).
 
-Release build (v1.0.0): **106.6 MB** — SHA-256 `1B113A868D32A8C84CC56329642593D2BF9428EC04C03E27A7BD3240127453CE`
+Release build (v1.1.0): **106.6 MB** — SHA-256 `1502CF9E247022CE3497F48C9F64D4B2F9AAB1BF30DBC108A3073937E02B3BB0`
 
 ---
 
@@ -27,6 +27,7 @@ Release build (v1.0.0): **106.6 MB** — SHA-256 `1B113A868D32A8C84CC56329642593
   Live contrast badges show each role against the palette background. Invalid hex is rejected inline; 3-digit shorthand (e.g. `#abc`) is expanded.
 - **Randomise with colour conventions** — Monochromatic, Analogous, Complementary, Split-Complementary, Triadic, Tetradic, Square and Free. All chromatic roles participate in the chosen harmony; neutrals are tinted from the anchor hue. Randomising keeps the active tab's light/dark scheme.
 - **Wheel shift** — rotate every role's hue by the same angle (0–360°) using a draggable hue ring, slider, numeric field or ±1°/±15° nudge buttons. Reset restores the starting palette.
+- **Rotation locks** — give each variation a padlock so selected palettes travel together around the colour wheel. Locked tabs rotate by the same angle as the active palette and Reset together. Lock Base to carry the auto Light and Dark variations along on any shift, keeping light and dark themes in step.
 - **Variations as tabs** — a named overall theme plus a master **Base**, live auto-derived **Light** and **Dark** tabs, and custom tabs you can duplicate, randomise or copy from Base. Rename the theme and each variation independently; delete custom tabs with confirmation.
   - Editing, randomising or wheel-shifting an auto tab detaches it into a **Custom** snapshot so Base changes no longer overwrite it.
   - Missing auto Light/Dark tabs can be re-added from the **+** menu.
@@ -78,6 +79,20 @@ Release build (v1.0.0): **106.6 MB** — SHA-256 `1B113A868D32A8C84CC56329642593
 - **Reset** returns to the palette as it was before the current shift session (disabled at 0°).
 - Shifting an auto tab detaches it to Custom; Reset restores its original snapshot but it stays Custom.
 - Changing tab, editing a hex value or randomising starts a fresh shift session (0°).
+
+### Rotation locks
+
+Each tab can be **locked** so it follows wheel shifts. Locked tabs show a padlock on their tab, and locked chips are highlighted in the **Follow rotation** section at the bottom of the Wheel Shift panel.
+
+- **Lock or unlock a tab** with the padlock button in the variation toolbar (for the active tab) or with its chip in **Follow rotation** (for any tab, including Base).
+- When you apply a wheel shift to the active palette, every other locked tab rotates by the same angle relative to its own palette at the start of that rotation session. **Reset** restores the active palette and all locked followers together.
+- **Lock Base** to make auto **Light** and **Dark** travel with any shift: when Base rotates (directly, or as a locked follower of a custom tab), Light and Dark derive from the rotated Base and stay **Auto**.
+- With Base unlocked and the active tab set to a custom variation, a locked auto Light/Dark tab follows by detaching into a **Custom** snapshot rotated by the same angle. This is the same detach behaviour as editing an auto tab directly.
+- Changing a lock starts a fresh rotation session (the angle resets to 0°; palettes keep the colours already applied).
+- Lock state is saved in the autosave and in project JSON files (`rotationLockedIds`), so it survives relaunch and round-trips through Save/Open. Older project files without lock data open with no locks set.
+- Deleting a custom variation removes it from the locks; newly added variations start unlocked.
+
+> The lock applies to **colour rotation** only — it does not prevent direct hex/picker edits, randomise or deletion.
 
 ### Compare view
 
@@ -158,8 +173,8 @@ Requirements: Windows 10/11 x64 (for the portable EXE), Node.js ≥ 22.12 (devel
 npm install          # install dependencies (downloads the Electron runtime)
 npm run dev          # build main/preload, start Vite and launch Electron
 npm run build        # build main, preload and renderer into dist-electron/ and dist/renderer/
-npm test             # Vitest unit tests (74 tests)
-npm run test:e2e     # build, then run the 13 Playwright Electron E2E tests
+npm test             # Vitest unit tests (79 tests)
+npm run test:e2e     # build, then run the 14 Playwright Electron E2E tests
 npm run typecheck    # TypeScript type check
 npm run dist         # build the portable Windows EXE into release/
 npm run dist:dir     # unpacked Windows build for debugging
@@ -210,7 +225,7 @@ The build is self-contained: the renderer, preload, house styles, Montserrat fon
 ### Shared data model (short version)
 
 - **Palette** — 12 canonical lowercase hex colours keyed by role.
-- **Project** — `{ schemaVersion: 1, themeName, base, variations[], activeVariationId }`.
+- **Project** — `{ schemaVersion: 1, themeName, base, variations[], activeVariationId, rotationLockedIds[] }`. `rotationLockedIds` lists the Base/variation IDs that follow wheel shifts; older files missing the field load with an empty list.
 - **Variation** — `{ id, name, kind: 'auto-light' | 'auto-dark' | 'custom', palette: null | Palette, origin }`. Auto tabs keep `palette: null` and derive live from Base; custom tabs store a snapshot.
 - **Auto derivation** — Light builds a paper ground tinted by the primary hue with dark ink text and darkened chromatic roles; Dark builds an ink ground with light text and brightened chromatic roles. Hues are preserved, and neutrals are tuned iteratively toward WCAG AA text contrast against the ground and surface.
 - **Export** — one standalone `:root` file per selected variation; timestamps come from the start of the export dialog session.
@@ -224,13 +239,13 @@ See [`PLAN.md`](PLAN.md) for the full specification, design reasoning and test s
 | Check | Result |
 |---|---|
 | TypeScript (`npm run typecheck`) | Pass |
-| Unit tests (`npm test`, Vitest 5) | **74 passed** across 5 files — colour conversions/contrast/hue rotation, 8 convention generators (hue relationships, wrapping at 0°, schemes, determinism), Light/Dark derivation contrast and hue preservation, project mutations/validation/name rules, export formatting/slug uniqueness/filename safety |
-| E2E/UI tests (`npm run test:e2e`, Playwright 1.66 + Electron 45) | **13 passed** — launch/offline/CSP/fonts, editing + validation + picker, relaunch persistence, auto Light/Dark live link + detach, all 8 randomise conventions + detach, wheel shift/nudges/slider/reset + detach, theme/variation naming + add menu, delete safety + auto re-add, compare view, CSS export + overwrite + error, project save/open/corrupt/cancel, app chrome default/toggle/persistence, 1920×1080 layout with no page or panel scrolling and Compare layout |
+| Unit tests (`npm test`, Vitest 5) | **79 passed** across 5 files — colour conversions/contrast/hue rotation, 8 convention generators (hue relationships, wrapping at 0°, schemes, determinism), Light/Dark derivation contrast and hue preservation, project mutations/validation/name rules, rotation lock toggling/ordering/delete cleanup/legacy project parsing, export formatting/slug uniqueness/filename safety |
+| E2E/UI tests (`npm run test:e2e`, Playwright 1.66 + Electron 45) | **14 passed** — launch/offline/CSP/fonts, editing + validation + picker, relaunch persistence, auto Light/Dark live link + detach, all 8 randomise conventions + detach, wheel shift/nudges/slider/reset + detach, theme/variation naming + add menu, delete safety + auto re-add, compare view, CSS export + overwrite + error, project save/open/corrupt/cancel, app chrome default/toggle/persistence, 1920×1080 layout with no page or panel scrolling and Compare layout, rotation locks (toolbar/chips, follow + reset together, lock persistence across relaunch, Base locked carrying auto Light/Dark, unlocked tabs staying put, unlocked Base detaching locked auto followers) |
 | Packaged smoke (`npm run smoke:packaged`) | **Pass** — packaged `win-unpacked` app loads inside `app.asar`, starts in Jupiter Light with starter palette, edits and persists autosave |
-| Portable smoke (`npm run smoke:portable`) | **Pass** — real `CSS-Palette-Creator-1.0.0-portable.exe` launches from its temp extraction, begins in Jupiter Light, edits and persists autosave, no console errors |
+| Portable smoke (`npm run smoke:portable`) | **Pass** — real `CSS-Palette-Creator-1.1.0-portable.exe` launches from its temp extraction, begins in Jupiter Light, edits and persists autosave, no console errors |
 | Offline check | E2E records every renderer request and asserts all are local `file://` URLs; production CSP has no `unsafe-eval` and no remote origins |
 
-Packaged app details: Electron 45.7.0, Chromium bundled, `asar: true`, Windows x64 portable target, 106.6 MB, unsigned.
+Packaged app details: Electron 45.7.0, Chromium bundled, `asar: true`, Windows x64 portable target, **106.6 MB** (111,778,225 bytes), unsigned.
 
 ---
 
@@ -250,7 +265,7 @@ Packaged app details: Electron 45.7.0, Chromium bundled, `asar: true`, Windows x
 - **Unsigned build**: no code-signing certificate is available, so Windows SmartScreen may warn on first run, and macOS builds will need signing/notarisation.
 - **No undo/redo** in v1.
 - **Export formats**: v1 exports standalone CSS custom-property files per variation; JSON export, SCSS/LESS, Tailwind config and bundled preview HTML are possible later additions. Project JSON save/open is included for persistence.
-- **Locks, extra conventions or per-swatch editing helpers**: locking individual swatches against randomise/shift is a planned nice-to-have.
+- **Locks**: colour-rotation locks apply to whole variation palettes; locking individual swatches against direct edits or randomise is still a planned nice-to-have.
 - Automatically derived palettes aim for WCAG AA contrast for key text pairs, but user-edited palettes can be low contrast by choice; the app shows ratios rather than blocking edits.
 - The Compare grid and main layout are designed for 1920×1080 and above; smaller windows work with scrolling and responsive tweaks down to the 1120×680 minimum window size.
 

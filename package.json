@@ -1,7 +1,7 @@
 {
   "name": "css-palette-creator",
   "productName": "CSS Palette Creator",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Offline desktop app for creating, varying, comparing and exporting CSS colour palettes.",
   "author": "Sonus Lucis",
   "license": "MIT",

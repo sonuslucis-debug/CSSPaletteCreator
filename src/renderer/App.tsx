@@ -3,11 +3,13 @@ import { shiftPalette } from '../shared/colour';
 import {
   addVariation,
   applyPaletteToActive,
+  applyPaletteToVariation,
   cleanThemeName,
   clonePalette,
   createDefaultProject,
   deleteVariation,
   hasAutoKind,
+  isRotationLocked,
   MAX_THEME_NAME,
   MAX_VARIATION_NAME,
   renameVariation,
@@ -17,11 +19,13 @@ import {
   setActiveVariation,
   slugify,
   tagLabel,
+  toggleRotationLock,
   variationNameError,
   type AddVariationKind,
 } from '../shared/project';
 import { generatePalette } from '../shared/harmony';
 import {
+  BASE_ID,
   CONVENTION_META,
   type AppInfo,
   type AppTheme,
@@ -35,6 +39,7 @@ import { AboutModal } from './components/AboutModal';
 import { CompareView } from './components/CompareView';
 import { ConfirmModal } from './components/ConfirmModal';
 import { ExportModal } from './components/ExportModal';
+import { LockIcon } from './components/LockIcon';
 import { MockDesktop } from './components/MockDesktop';
 import { PalettePanel } from './components/PalettePanel';
 import { RandomisePanel } from './components/RandomisePanel';
@@ -62,6 +67,15 @@ const SAVE_LABELS: Record<SaveStatus, string> = {
   saved: 'Saved',
   error: 'Save error',
 };
+
+interface ShiftSession {
+  key: string;
+  angle: number;
+  /** Palettes of the active variation and its locked followers when this rotation session began. */
+  start: Record<string, Palette>;
+  /** Locked variation ids (excluding the active one) that rotate explicitly with this session. */
+  followerIds: string[];
+}
 
 function formatTime(iso: string): string {
   const date = new Date(iso);
@@ -101,7 +115,7 @@ export default function App() {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('loading');
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [autosaveError, setAutosaveError] = useState<string | null>(null);
-  const [shift, setShift] = useState<{ key: string; base: Palette; angle: number } | null>(null);
+  const [shift, setShift] = useState<ShiftSession | null>(null);
   const [modal, setModal] = useState<ModalState>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -121,10 +135,11 @@ export default function App() {
     () => resolved.find((variation) => variation.id === project.activeVariationId) ?? resolved[0]!,
     [resolved, project.activeVariationId],
   );
-  const shiftSession =
+  const shiftSession: ShiftSession =
     shift && shift.key === project.activeVariationId
       ? shift
-      : { key: project.activeVariationId, base: active.palette, angle: 0 };
+      : { key: project.activeVariationId, start: {}, followerIds: [], angle: 0 };
+  const activeLocked = isRotationLocked(project, active.id);
 
   const showToast = useCallback((kind: ToastMessage['kind'], message: string) => {
     toastSeq.current += 1;
@@ -289,12 +304,52 @@ export default function App() {
     if (!Number.isFinite(rawAngle)) return;
     const angle = Math.min(360, Math.max(0, Math.round(rawAngle)));
     const key = project.activeVariationId;
-    const session =
-      shift && shift.key === key ? shift : { key, base: clonePalette(active.palette), angle: 0 };
-    const nextPalette =
-      angle === 0 || angle === 360 ? clonePalette(session.base) : shiftPalette(session.base, angle);
-    setProject((previous) => applyPaletteToActive(previous, nextPalette));
-    setShift({ key, base: session.base, angle });
+
+    let session: ShiftSession;
+    if (shift && shift.key === key) {
+      session = shift;
+    } else {
+      const start: Record<string, Palette> = { [key]: clonePalette(active.palette) };
+      const followerIds: string[] = [];
+      // If Base rotates in this session, auto Light/Dark already follow through derivation;
+      // rotating them explicitly would needlessly detach them into custom snapshots.
+      const rotatesBase =
+        key === BASE_ID || project.rotationLockedIds.includes(BASE_ID);
+      for (const id of project.rotationLockedIds) {
+        if (id === key) continue;
+        const follower = resolved.find((variation) => variation.id === id);
+        if (!follower) continue;
+        const auto = follower.kind === 'auto-light' || follower.kind === 'auto-dark';
+        if (rotatesBase && auto) continue;
+        followerIds.push(id);
+        start[id] = clonePalette(follower.palette);
+      }
+      session = { key, angle: 0, start, followerIds };
+    }
+
+    const atZero = angle === 0 || angle === 360;
+    const rotated = (from: Palette): Palette =>
+      atZero ? clonePalette(from) : shiftPalette(from, angle);
+
+    let nextProject = applyPaletteToVariation(
+      project,
+      key,
+      rotated(session.start[key] ?? active.palette),
+    );
+    for (const id of session.followerIds) {
+      const from = session.start[id];
+      if (!from) continue;
+      nextProject = applyPaletteToVariation(nextProject, id, rotated(from));
+    }
+
+    setProject(nextProject);
+    setShift({ ...session, angle });
+  };
+
+  const handleToggleRotationLock = (id: string) => {
+    // Changing who follows rotation starts a fresh rotation session from the palettes as they are now.
+    setProject((previous) => toggleRotationLock(previous, id));
+    setShift(null);
   };
 
   // -------------------------------------------------------------------------
@@ -472,7 +527,7 @@ export default function App() {
   });
 
   const saveLabel = SAVE_LABELS[saveStatus];
-  const version = appInfo?.version ?? '0.1.0';
+  const version = appInfo?.version ?? '1.1.0';
   const canAddAutoLight = !hasAutoKind(project, 'auto-light');
   const canAddAutoDark = !hasAutoKind(project, 'auto-dark');
 
@@ -592,6 +647,9 @@ export default function App() {
               <WheelShiftPanel
                 palette={active.palette}
                 angle={shiftSession.angle}
+                variations={resolved}
+                lockedIds={project.rotationLockedIds}
+                onToggleLock={handleToggleRotationLock}
                 onAngleChange={handleShift}
               />
             </aside>
@@ -600,6 +658,7 @@ export default function App() {
               <VariationTabs
                 variations={resolved}
                 activeId={project.activeVariationId}
+                lockedIds={project.rotationLockedIds}
                 convention={prefs.convention}
                 canAddAutoLight={canAddAutoLight}
                 canAddAutoDark={canAddAutoDark}
@@ -657,6 +716,22 @@ export default function App() {
                   </div>
 
                   <div className="variation-toolbar__actions">
+                    <button
+                      type="button"
+                      className={`btn btn--sm lock-toggle${activeLocked ? ' is-active' : ''}`}
+                      aria-pressed={activeLocked}
+                      aria-label={`${activeLocked ? 'Unlock' : 'Lock'} ${active.name} for rotation`}
+                      title={
+                        activeLocked
+                          ? 'Locked: this tab follows wheel shifts applied to the active palette'
+                          : 'Lock this tab so it follows wheel shifts applied to the active palette'
+                      }
+                      onClick={() => handleToggleRotationLock(active.id)}
+                      data-testid="rotation-lock-toggle"
+                    >
+                      <LockIcon locked={activeLocked} size={12} />
+                      <span>{activeLocked ? 'Locked' : 'Lock'}</span>
+                    </button>
                     {!renaming ? (
                       <button
                         type="button"

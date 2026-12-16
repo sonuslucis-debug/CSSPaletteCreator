@@ -2,6 +2,7 @@ import { _electron as electron, expect, type ElectronApplication, type Page } fr
 import { mkdtemp } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import type { Palette } from '../../src/shared/types';
 
 export interface LaunchedApp {
   app: ElectronApplication;
@@ -104,7 +105,7 @@ export async function roleHex(page: Page, role: string): Promise<string> {
   return page.locator(`[data-testid="hex-${role}"]`).inputValue();
 }
 
-export async function allRoleHexes(page: Page): Promise<Record<string, string>> {
+export async function allRoleHexes(page: Page): Promise<Palette> {
   const roles = [
     'primary',
     'secondary',
@@ -121,7 +122,7 @@ export async function allRoleHexes(page: Page): Promise<Record<string, string>> 
   ];
   const result: Record<string, string> = {};
   for (const role of roles) result[role] = await roleHex(page, role);
-  return result;
+  return result as Palette;
 }
 
 export async function setHex(page: Page, role: string, hex: string): Promise<void> {

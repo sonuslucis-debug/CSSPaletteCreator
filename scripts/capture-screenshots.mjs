@@ -45,6 +45,12 @@ try {
   await dismissToasts(page);
   await page.waitForTimeout(300);
 
+  // Lock every tab so the rotation-lock controls are visible in the screenshots.
+  await page.locator('[data-testid="rotation-lock-toggle"]').click();
+  await page.locator('[data-testid="lock-chip-base"]').click();
+  await page.locator('[data-testid="lock-chip-auto-light"]').click();
+  await page.locator('[data-testid="lock-chip-auto-dark"]').click();
+
   // 02 — Compare view with Base, Light, Dark and the custom Ocean variation.
   await page.locator('[data-testid="compare-toggle"]').click();
   await page.locator('[data-testid="compare-view"]').waitFor();

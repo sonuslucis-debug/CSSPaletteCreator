@@ -3,6 +3,7 @@ import { deriveDark, deriveLight } from '../../src/shared/derive';
 import {
   addVariation,
   applyPaletteToActive,
+  applyPaletteToVariation,
   cleanThemeName,
   clonePalette,
   contrastAgainstBackground,
@@ -10,6 +11,7 @@ import {
   DEFAULT_PREFS,
   deleteVariation,
   hasAutoKind,
+  isRotationLocked,
   JUPITER_PALETTE,
   newId,
   parsePalette,
@@ -21,6 +23,7 @@ import {
   setActiveVariation,
   slugify,
   tagLabel,
+  toggleRotationLock,
   uniqueVariationName,
   variationNameError,
 } from '../../src/shared/project';
@@ -39,6 +42,7 @@ describe('defaults', () => {
     expect(project.themeName).toBe('Jupiter');
     expect(project.base).toEqual(JUPITER_PALETTE);
     expect(project.activeVariationId).toBe('base');
+    expect(project.rotationLockedIds).toEqual([]);
     expect(project.variations.map((v) => [v.name, v.kind])).toEqual([
       ['Light', 'auto-light'],
       ['Dark', 'auto-dark'],
@@ -354,6 +358,97 @@ describe('parsePalette and parseProject', () => {
       compareMode: true,
     });
     expect(parsePrefs({ appTheme: 'neon', convention: 'bogus', compareMode: 'yes' })).toEqual(DEFAULT_PREFS);
+  });
+});
+
+describe('rotation locks and per-variation palette updates', () => {
+  it('toggles rotation locks in tab order and rejects unknown ids', () => {
+    let project = createDefaultProject();
+    const dup = addVariation(project, 'duplicate', 'analogous');
+    project = dup.project;
+    const customId = dup.variationId;
+
+    expect(isRotationLocked(project, 'base')).toBe(false);
+    project = toggleRotationLock(project, customId);
+    project = toggleRotationLock(project, 'auto-dark');
+    project = toggleRotationLock(project, 'base');
+    expect(project.rotationLockedIds).toEqual(['base', 'auto-dark', customId]);
+    expect(isRotationLocked(project, 'auto-dark')).toBe(true);
+    expect(isRotationLocked(project, 'auto-light')).toBe(false);
+
+    project = toggleRotationLock(project, 'auto-dark');
+    expect(project.rotationLockedIds).toEqual(['base', customId]);
+
+    const unchanged = toggleRotationLock(project, 'missing-id');
+    expect(unchanged).toBe(project);
+    expect(unchanged.rotationLockedIds).toEqual(['base', customId]);
+  });
+
+  it('removes a deleted variation from rotation locks', () => {
+    let project = createDefaultProject();
+    const dup = addVariation(project, 'duplicate', 'analogous');
+    project = dup.project;
+    project = toggleRotationLock(project, dup.variationId);
+    project = toggleRotationLock(project, 'auto-light');
+    expect(project.rotationLockedIds).toEqual(['auto-light', dup.variationId]);
+
+    const deleted = deleteVariation(project, dup.variationId);
+    expect(deleted.rotationLockedIds).toEqual(['auto-light']);
+    // Deleting non-custom tabs keeps locks untouched.
+    expect(deleteVariation(project, 'auto-light').rotationLockedIds).toEqual(['auto-light', dup.variationId]);
+  });
+
+  it('writes palettes to an explicit variation id: custom, Base, auto detach and unknown', () => {
+    let project = createDefaultProject();
+    const dup = addVariation(project, 'duplicate', 'analogous');
+    project = dup.project;
+    const customId = dup.variationId;
+    const next: Palette = { ...JUPITER_PALETTE, primary: '#123456' };
+
+    const baseUpdated = applyPaletteToVariation(project, 'base', next);
+    expect(baseUpdated.base).toEqual(next);
+    expect(baseUpdated.variations.find((v) => v.id === customId)!.palette).toEqual(JUPITER_PALETTE);
+
+    const customUpdated = applyPaletteToVariation(project, customId, next);
+    expect(customUpdated.base).toEqual(JUPITER_PALETTE);
+    expect(customUpdated.variations.find((v) => v.id === customId)!.palette).toEqual(next);
+
+    const autoBefore = project.variations.find((v) => v.kind === 'auto-light')!;
+    const autoUpdated = applyPaletteToVariation(project, autoBefore.id, next);
+    const detached = autoUpdated.variations.find((v) => v.id === autoBefore.id)!;
+    expect(detached.kind).toBe('custom');
+    expect(detached.origin).toBe('detached');
+    expect(detached.palette).toEqual(next);
+
+    expect(applyPaletteToVariation(project, 'missing', next)).toBe(project);
+  });
+
+  it('round-trips rotation locks through project JSON', () => {
+    let project = createDefaultProject();
+    const dup = addVariation(project, 'duplicate', 'analogous');
+    project = dup.project;
+    project = toggleRotationLock(project, 'auto-light');
+    project = toggleRotationLock(project, 'base');
+    project = toggleRotationLock(project, dup.variationId);
+    const parsed = parseProject(JSON.parse(JSON.stringify(project)));
+    expect(parsed.rotationLockedIds).toEqual(['base', 'auto-light', dup.variationId]);
+  });
+
+  it('loads project files without rotation lock data and filters invalid lock entries', () => {
+    const project = createDefaultProject();
+    const legacy = { ...project } as Record<string, unknown>;
+    delete legacy.rotationLockedIds;
+    expect(parseProject(legacy).rotationLockedIds).toEqual([]);
+
+    expect(
+      parseProject({ ...project, rotationLockedIds: 'base' }).rotationLockedIds,
+    ).toEqual([]);
+    expect(
+      parseProject({
+        ...project,
+        rotationLockedIds: ['ghost', 'auto-dark', 42, null, 'auto-dark', 'auto-light', 'base'],
+      }).rotationLockedIds,
+    ).toEqual(['base', 'auto-light', 'auto-dark']);
   });
 });
 

@@ -60,6 +60,7 @@ export function createDefaultProject(): Project {
       { id: 'auto-dark', name: 'Dark', kind: 'auto-dark', palette: null, origin: 'auto' },
     ],
     activeVariationId: BASE_ID,
+    rotationLockedIds: [],
   };
 }
 
@@ -123,17 +124,14 @@ export function contrastAgainstBackground(palette: Palette, role: RoleKey): numb
 // Mutations (pure – return new Project objects)
 // ---------------------------------------------------------------------------
 
-/**
- * Writes a palette into the active variation. Editing an auto-derived tab detaches it:
- * its derived palette becomes a custom snapshot so later Base edits no longer overwrite it.
- */
-export function applyPaletteToActive(project: Project, palette: Palette): Project {
-  if (project.activeVariationId === BASE_ID) {
+/** Writes a palette into a specific variation (or Base). Unknown IDs are ignored. */
+export function applyPaletteToVariation(project: Project, id: string, palette: Palette): Project {
+  if (id === BASE_ID) {
     return { ...project, base: clonePalette(palette) };
   }
   let changed = false;
   const variations = project.variations.map((variation) => {
-    if (variation.id !== project.activeVariationId) return variation;
+    if (variation.id !== id) return variation;
     changed = true;
     if (variation.kind === 'auto-light' || variation.kind === 'auto-dark') {
       return {
@@ -145,8 +143,41 @@ export function applyPaletteToActive(project: Project, palette: Palette): Projec
     }
     return { ...variation, palette: clonePalette(palette) };
   });
-  if (!changed) return { ...project, base: clonePalette(palette) };
+  if (!changed) return project;
   return { ...project, variations };
+}
+
+/**
+ * Writes a palette into the active variation. Editing an auto-derived tab detaches it:
+ * its derived palette becomes a custom snapshot so later Base edits no longer overwrite it.
+ */
+export function applyPaletteToActive(project: Project, palette: Palette): Project {
+  return applyPaletteToVariation(project, project.activeVariationId, palette);
+}
+
+// ---------------------------------------------------------------------------
+// Rotation locks
+// ---------------------------------------------------------------------------
+
+export function isRotationLocked(project: Project, id: string): boolean {
+  return project.rotationLockedIds.includes(id);
+}
+
+/**
+ * Toggles whether a Base/variation tab follows wheel shifts applied to the active palette.
+ * The returned list is kept in tab order (Base first, then variations).
+ */
+export function toggleRotationLock(project: Project, id: string): Project {
+  if (id !== BASE_ID && !project.variations.some((variation) => variation.id === id)) {
+    return project;
+  }
+  const selected = new Set(project.rotationLockedIds);
+  if (selected.has(id)) selected.delete(id);
+  else selected.add(id);
+  const ordered = resolveVariations(project)
+    .map((variation) => variation.id)
+    .filter((variationId) => selected.has(variationId));
+  return { ...project, rotationLockedIds: ordered };
 }
 
 export function variationNameError(project: Project, id: string, rawName: string): string | null {
@@ -308,7 +339,12 @@ export function deleteVariation(project: Project, id: string): Project {
     const neighbour = remaining[Math.min(index, remaining.length - 1)];
     activeVariationId = neighbour ? neighbour.id : BASE_ID;
   }
-  return { ...project, variations: remaining, activeVariationId };
+  return {
+    ...project,
+    variations: remaining,
+    activeVariationId,
+    rotationLockedIds: project.rotationLockedIds.filter((lockedId) => lockedId !== id),
+  };
 }
 
 export function setActiveVariation(project: Project, id: string): Project {
@@ -388,12 +424,21 @@ export function parseProject(raw: unknown): Project {
   const activeVariationId =
     requestedActive === BASE_ID || seenIds.has(requestedActive) ? requestedActive : BASE_ID;
 
+  // Older files have no rotationLockedIds; ignore unknown/duplicate entries and keep tab order.
+  const requestedLocks = Array.isArray(raw.rotationLockedIds)
+    ? new Set(raw.rotationLockedIds.filter((id): id is string => typeof id === 'string'))
+    : new Set<string>();
+  const rotationLockedIds = [BASE_ID, ...variations.map((variation) => variation.id)].filter((id) =>
+    requestedLocks.has(id),
+  );
+
   return {
     schemaVersion: 1,
     themeName: cleanThemeName(raw.themeName),
     base,
     variations,
     activeVariationId,
+    rotationLockedIds,
   };
 }
 

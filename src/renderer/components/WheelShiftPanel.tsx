@@ -1,7 +1,8 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { hexToHsl } from '../../shared/colour';
 import { CHROMATIC_ROLES } from '../../shared/harmony';
-import { ROLE_META, type Palette } from '../../shared/types';
+import { ROLE_META, type Palette, type ResolvedVariation } from '../../shared/types';
+import { LockIcon } from './LockIcon';
 
 interface HueWheelProps {
   palette: Palette;
@@ -97,6 +98,9 @@ export function HueWheel({ palette, angle, onAngleChange }: HueWheelProps) {
 interface WheelShiftPanelProps {
   palette: Palette;
   angle: number;
+  variations: ResolvedVariation[];
+  lockedIds: string[];
+  onToggleLock: (id: string) => void;
   onAngleChange: (angle: number) => void;
 }
 
@@ -104,11 +108,32 @@ function clampAngle(value: number): number {
   return Math.min(360, Math.max(0, Math.round(value)));
 }
 
-export function WheelShiftPanel({ palette, angle, onAngleChange }: WheelShiftPanelProps) {
+function lockTitle(variation: ResolvedVariation, locked: boolean): string {
+  if (locked) {
+    return `${variation.name} follows wheel shifts — click to unlock`;
+  }
+  if (variation.kind === 'base') {
+    return 'Lock Base so auto Light/Dark and other locked tabs travel with any rotation';
+  }
+  if (variation.kind === 'auto-light' || variation.kind === 'auto-dark') {
+    return `Lock ${variation.name} to follow shifts of other tabs (it already follows Base automatically)`;
+  }
+  return `Lock ${variation.name} to follow wheel shifts applied to the active tab`;
+}
+
+export function WheelShiftPanel({
+  palette,
+  angle,
+  variations,
+  lockedIds,
+  onToggleLock,
+  onAngleChange,
+}: WheelShiftPanelProps) {
   const nudge = (delta: number) => {
     const next = (((angle + delta) % 360) + 360) % 360;
     onAngleChange(next);
   };
+  const lockedCount = lockedIds.length;
 
   return (
     <section className="panel wheel-panel" aria-labelledby="wheel-panel-title">
@@ -200,6 +225,39 @@ export function WheelShiftPanel({ palette, angle, onAngleChange }: WheelShiftPan
               Reset
             </button>
           </div>
+        </div>
+
+        <div className="rotation-locks" data-testid="rotation-locks">
+          <div className="rotation-locks__head">
+            <span className="field-row__label wheel-locks-label">Follow rotation</span>
+            <span className="hint" data-testid="rotation-lock-count">
+              {lockedCount} locked
+            </span>
+          </div>
+          <div className="lock-chips" role="group" aria-label="Lock palettes to follow wheel shifts">
+            {variations.map((variation) => {
+              const locked = lockedIds.includes(variation.id);
+              return (
+                <button
+                  key={variation.id}
+                  type="button"
+                  className={`lock-chip${locked ? ' is-locked' : ''}`}
+                  aria-pressed={locked}
+                  aria-label={`${locked ? 'Unlock' : 'Lock'} ${variation.name} for rotation`}
+                  title={lockTitle(variation, locked)}
+                  onClick={() => onToggleLock(variation.id)}
+                  data-testid={`lock-chip-${variation.id}`}
+                >
+                  <LockIcon locked={locked} size={11} />
+                  <span>{variation.name}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="hint rotation-locks__hint">
+            Locked tabs rotate with the active palette. Lock <strong>Base</strong> to carry auto Light and
+            Dark along on any shift.
+          </p>
         </div>
       </div>
     </section>

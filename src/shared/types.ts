@@ -110,6 +110,11 @@ export interface Project {
   base: Palette;
   variations: Variation[];
   activeVariationId: string;
+  /**
+   * IDs of variations (or `base`) whose palettes follow wheel shifts applied to the active tab.
+   * Optional when reading older project files; normalised to an array by `parseProject`.
+   */
+  rotationLockedIds: string[];
 }
 
 export const BASE_ID = 'base';

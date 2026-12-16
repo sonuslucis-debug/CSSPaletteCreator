@@ -1,6 +1,6 @@
 # CSS Palette Creator — Specification & Build Plan
 
-**Status:** Implemented and verified — v1.0.0 (2026-12-16)
+**Status:** Implemented and verified — v1.1.0 (2026-12-16; rotation locks added)
 **Date:** 2026-12-16
 **Repository:** https://github.com/sonuslucis-debug/CSS-Palette-Creator (private, MIT)
 
@@ -17,6 +17,7 @@
 | Palette model | 12 fixed semantic colour roles |
 | Preview | Rich mock desktop: main app window + floating dialog with standard widgets, all driven by the active palette |
 | Variations | Master **Base** palette + auto-derived **Light** and **Dark** tabs + user-created custom tabs; Compare view |
+| Rotation locks (v1.1) | Per-variation padlock; locked tabs rotate by the same angle as the active palette and Reset with it, so selected palettes (e.g. Base, Light, Dark and custom variants) travel together |
 | Storage | Debounced autosave to OS app-data (`%APPDATA%` / Application Support) + explicit Save/Open `project.json` via native dialogs |
 | Export | One `.css` file per selected variation, containing `:root` CSS custom properties |
 | App styling | Supplied Jupiter Dark / Light house style (default: Jupiter Light), self-hosted Montserrat, supplied logo |
@@ -164,6 +165,7 @@ interface Project {
   base: Palette;                  // master palette, always present
   variations: Variation[];        // excludes Base; order = tab order
   activeVariationId: string;      // "base" or a variation id
+  rotationLockedIds: string[];    // ids ("base" or variation ids) that follow wheel shifts
 }
 
 interface Variation {
@@ -238,7 +240,11 @@ Role mapping: `primary` anchors at `h`; `secondary`, `accent`, `success`, `warni
 ### 5.3 Wheel shift
 
 - `shiftPalette(palette, degrees)` adds `degrees` to every role's HSL hue (mod 360), leaving saturation and lightness unchanged. Hex conversion may round within ±1 unit; tests allow tolerance and verify hue ordering and equal rotation per role.
-- Applying a shift commits a new palette relative to the currently displayed one, so successive shifts accumulate. Reset restores the palette captured when the shift session began (or Base snapshot for the active tab).
+- Applying a shift commits a new palette relative to the session-start snapshot, so moving the slider/nudge buttons sets the cumulative angle since the session began. Reset restores the session-start snapshot.
+- **Rotation locks (v1.1):** `project.rotationLockedIds` lists Base/variation ids that follow rotation. A rotation session stores the session-start palette of the active tab plus every locked follower (excluding the active tab). Moving to angle `A` writes `shiftPalette(snapshot, A)` to the active tab and each included follower; Reset (`0°`) restores all of them exactly. A session ends (fresh session at 0°) on tab change, palette edit, randomise or toggling any lock.
+  - If Base rotates in the session (active is Base, or Base is a locked follower), auto Light/Dark tabs are **not** explicit followers: they follow through live derivation and stay `AUTO`.
+  - If Base is not rotating and the active tab is custom, a locked auto Light/Dark follower is rotated explicitly via `applyPaletteToVariation`, which detaches it into a `CUSTOM` snapshot (same behaviour as directly editing an auto tab). Lock state is kept on that variation.
+  - A locked custom follower (or detached auto follower) is written via `applyPaletteToVariation` to `shiftPalette(itsSnapshot, A)`. Unknown/removed ids are ignored. Lock toggles list ids in tab order; deleting a custom variation removes its lock; new variations start unlocked.
 
 ### 5.4 Contrast helpers
 
@@ -283,6 +289,7 @@ Role mapping: `primary` anchors at `h`; `secondary`, `accent`, `success`, `warni
 - **Palette panel:** 12 rows: colour swatch (native `<input type="color">` styled as a 24 px square), role label, hex input, and contrast indicator against background/surface. Invalid hex shows an inline error and does not change state. When an auto tab is edited, the first edit converts it to a custom variation and updates the tag.
 - **Randomise panel:** convention `<select>` (plus short description of current convention) and a "Randomise" button. Each click applies immediately to the active variation (detaching auto tabs).
 - **Wheel Shift panel:** circular hue wheel (SVG) showing the hue ring and markers for chromatic roles; draggable rotation handle; range slider (`0–360°` cumulative shift for the current session); numeric angle input; `−15°`, `−1°`, `+1°`, `+15°` nudge buttons; and `Reset`. Live preview while dragging, commit on release/change.
+- **Rotation locks (v1.1):** a padlock toggle button in the variation toolbar (`Lock` / `Locked`, `aria-pressed`) controls the active tab; a **Follow rotation** section in the Wheel Shift panel lists every tab as a lock chip (padlock + name, `aria-pressed`) with a locked count and hint. Locked tabs show a small padlock icon on their tab. The hint reads "Locked tabs rotate with the active palette. Lock Base to carry auto Light and Dark along on any shift." Changing any lock resets the wheel angle to 0° while keeping the current colours.
 - **Variation tabs:** horizontal tab strip with Base, Light, Dark, custom tabs and `+` menu (Duplicate, New randomised, New from Base). Double-click or "Rename" turns the name into an inline input; Enter/blur commits, Escape cancels, blank reverts. Status tags: `LIVE` for Base? Base = `MASTER`, Light/Dark = `AUTO`, custom = `CUSTOM`. Delete available for custom tabs (with confirm if not empty? — simple confirm dialog) and never for Base/Light/Dark auto tabs? Deleting Light/Dark: auto tabs always present by design, so they cannot be deleted; only custom tabs can. If an auto tab was edited it became custom and can be deleted.
 - **Export button:** the single filled `.btn--primary` on the screen.
 
@@ -342,7 +349,8 @@ Every mock colour is applied by scoping CSS custom properties on the preview roo
   "variations": [
     { "id": "uuid", "name": "Ocean", "kind": "custom", "palette": { "...": "..." }, "origin": "duplicate" }
   ],
-  "activeVariationId": "base"
+  "activeVariationId": "base",
+  "rotationLockedIds": ["base", "auto-light", "auto-dark"]
 }
 ```
 
@@ -400,6 +408,7 @@ Every mock colour is applied by scoping CSS custom properties on the preview roo
 - Each convention generator with fixed seed: valid hex for all 12 roles; expected hue relationships (mod 360°); roles distinct; boundary anchor hues (0/359/120/240).
 - Light/Dark derivation: deterministic; lightness ordering; key contrast ratio thresholds (`text`/`background`, `text`/`surface`).
 - Wheel shift: +90°, −45°, 360° (identity), repeat accumulation, hue relation invariance, Reset snapshot.
+- Rotation locks: default empty, toggle add/remove, tab-order normalisation, unknown ids ignored, delete cleanup, explicit `applyPaletteToVariation` for Base/custom/auto-detach/unknown, project JSON round-trip, legacy files without locks, invalid lock entries filtered.
 - Slugify/unique export naming; CSS template formatting; project schema validation/migration/rejection; corrupt autosave fallback.
 
 ### 9.2 E2E/UI tests (Playwright + Electron)
@@ -420,6 +429,7 @@ Launch the built/dev Electron app via `_electron.launch`, each test on a fresh t
 12. **Layout:** at 1920×1080 viewport no horizontal page scroll and primary controls visible; screenshot snapshots for regression (light/dark + compare).
 
 13. **Default app theme:** a fresh install starts in the Jupiter Light house style; the toggle switches to Dark and the choice persists after relaunch.
+14. **Rotation locks (v1.1):** toolbar lock toggle and Wheel Shift lock chips toggle and persist across relaunch (autosave `rotationLockedIds`); shifting Base rotates locked custom followers and auto Light/Dark follow via Base while staying Auto; Reset restores active and locked followers together; locking Base makes a custom shift rotate Base and carry auto Light/Dark without detaching; unlocking a tab stops it following; with Base unlocked, locked auto tabs follow a custom shift by detaching into shifted Custom snapshots; lock icons show on locked tabs.
 
 ### 9.3 Must-pass acceptance criteria
 
@@ -504,3 +514,40 @@ All milestones were completed after plan approval. Final stack versions resolved
 - **M6** — Version bumped to 1.0.0; portable EXE built and smoke-tested; screenshots/README/plan finalised; tag `v1.0.0`: complete.
 
 `release/` and build outputs remain untracked by git (see `.gitignore`); the built portable EXE stays in the local `release/` folder. The repository stays **private** until the user decides to make it public after their own testing.
+
+---
+
+## 14. v1.1.0 feature addition — rotation locks (2026-12-16)
+
+### 14.1 Request
+
+Add a lock icon for colour rotation so that when the user shifts a palette around the colour wheel, other selected "locked" palettes follow suit — allowing light and dark variations (and any other locked variations) to travel together.
+
+### 14.2 Behaviour implemented
+
+- **Per-variation lock:** every Base/variation tab can be locked or unlocked. State is stored in `Project.rotationLockedIds` (tab order, Base first) and persisted in autosave and project JSON. Legacy files without the field open with no locks; unknown/duplicate ids are filtered on load.
+- **Controls:**
+  - A padlock toggle button in the variation toolbar (`Lock` / `Locked`, `aria-pressed`) toggles the active tab.
+  - A **Follow rotation** section at the bottom of the Wheel Shift panel lists every tab as a lock chip (padlock + name, `aria-pressed`) with a locked count and explanatory hint.
+  - Locked tabs display a small padlock icon on the tab.
+- **Rotation semantics:**
+  - A rotation session snapshots the active tab and every other locked tab that will rotate explicitly.
+  - At angle `A`, the active tab and each locked follower are written as `shiftPalette(itsSessionStartPalette, A)`; Reset (`0°`) restores all of them exactly.
+  - **Base rotating** (active Base, or Base is a locked follower of a custom tab): auto Light/Dark tabs are not written explicitly — they follow live derivation from the rotated Base and remain `AUTO`, so light and dark travel with Base without detaching.
+  - **Base not rotating, active custom tab, locked auto follower:** the auto tab follows by detaching into a `CUSTOM` snapshot shifted by `A` (consistent with existing auto-tab edit semantics).
+  - Changing any lock or switching/editing/randomising starts a fresh rotation session (angle resets to 0°; current colours remain).
+  - New variations start unlocked; deleting a custom variation removes its lock; locks are independent of direct hex edits, randomise and delete.
+- **Files touched:** `src/shared/types.ts` (`rotationLockedIds`), `src/shared/project.ts` (`applyPaletteToVariation`, `toggleRotationLock`, `isRotationLocked`, `parseProject`, `deleteVariation`, `createDefaultProject`), `src/renderer/App.tsx` (follower-aware shift session, lock handler, toolbar toggle, props), `src/renderer/components/LockIcon.tsx` (new padlock SVG), `VariationTabs.tsx` (tab lock icon), `WheelShiftPanel.tsx` (Follow rotation chips), `styles/app.css` (lock styling), plus tests/docs/screenshots.
+
+### 14.3 Verification (v1.1.0)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | Pass |
+| `npm test` | **79 passed** in 5 files (5 new/updated rotation-lock tests in `tests/unit/project.test.ts`) |
+| `npm run test:e2e` | **14 passed** (new scenario 13 covers lock UI, autosave/relaunch persistence, Base/custom/auto follower behaviour, Reset, unlock, detach-on-follow; layout scenario 12 still passes at 1920×1080 with the new lock controls and no page/panel scrolling) |
+| Screenshots regenerated | `docs/screenshots/` show padlock toggle/tab icons/Follow rotation chips on all four tabs (Jupiter Light and Dark views) |
+| `npm run dist` | `release/CSS-Palette-Creator-1.1.0-portable.exe` — **106.6 MB** (111,778,225 bytes), SHA-256 `1502CF9E247022CE3497F48C9F64D4B2F9AAB1BF30DBC108A3073937E02B3BB0` |
+| `npm run smoke:packaged` | **Pass** — version 1.1.0 packaged app loads, starts in Jupiter Light, edits persist |
+| `npm run smoke:portable` | **Pass** — portable 1.1.0 EXE launches via CDP, starts in Jupiter Light, edits persist, no console errors |
+| Release | Tag `v1.1.0` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSS-Palette-Creator/releases/tag/v1.1.0 |

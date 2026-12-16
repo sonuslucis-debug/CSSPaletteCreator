@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { hexToHsl, hueDistance } from '../../src/shared/colour';
+import { hexToHsl, hueDistance, shiftPalette } from '../../src/shared/colour';
 import { deriveDark, deriveLight } from '../../src/shared/derive';
 import { CONVENTION_IDS, CONVENTION_META, ROLE_KEYS, type Palette } from '../../src/shared/types';
 import { JUPITER_PALETTE } from '../../src/shared/project';
@@ -544,5 +544,180 @@ test('8. compare view shows every variation side by side and can activate one', 
     expect(consoleErrors).toEqual([]);
   } finally {
     await app.close();
+  }
+});
+
+test('13. rotation locks make selected palettes travel together, reset together and persist', async () => {
+  const first = await launchApp();
+  const userDataDir = first.userDataDir;
+  let oceanId = '';
+
+  try {
+    const { page } = first;
+    await waitForSaved(page);
+
+    // Create a custom variation "Ocean" and lock it from the toolbar.
+    await page.locator('[data-testid="duplicate-variation"]').click();
+    await page.locator('[data-testid="rename-variation"]').click();
+    const nameInput = page.locator('[data-testid="variation-name-input"]');
+    await nameInput.fill('Ocean');
+    await nameInput.press('Enter');
+    oceanId = (await page.locator('.var-tab.is-active').getAttribute('data-variation-id')) ?? '';
+    expect(oceanId).not.toBe('');
+
+    const toolbarLock = page.locator('[data-testid="rotation-lock-toggle"]');
+    await expect(toolbarLock).toHaveAttribute('aria-pressed', 'false');
+    await toolbarLock.click();
+    await expect(toolbarLock).toHaveAttribute('aria-pressed', 'true');
+    await expect(toolbarLock).toContainText('Locked');
+    await expect(page.locator(`[data-testid="tab-lock-${oceanId}"]`)).toBeVisible();
+    await expect(page.locator(`[data-testid="lock-chip-${oceanId}"]`)).toHaveAttribute('aria-pressed', 'true');
+
+    // Lock auto Light and Dark via the chips in the Wheel Shift panel.
+    await page.locator('[data-testid="lock-chip-auto-light"]').click();
+    await page.locator('[data-testid="lock-chip-auto-dark"]').click();
+    await expect(page.locator('[data-testid="lock-chip-auto-light"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-testid="lock-chip-auto-dark"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-testid="lock-chip-base"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-testid="rotation-lock-count"]')).toHaveText('3 locked');
+    await waitForSaved(page);
+
+    // Locks are stored in the project autosave.
+    const saved = JSON.parse(await readFile(path.join(userDataDir, 'autosave.json'), 'utf8'));
+    expect(saved.rotationLockedIds).toEqual(['auto-light', 'auto-dark', oceanId]);
+    expect(first.consoleErrors).toEqual([]);
+  } finally {
+    await first.app.close();
+  }
+
+  // Relaunch with the same profile: lock state must survive.
+  const second = await launchApp({ userDataDir });
+  try {
+    const { page } = second;
+    await expect(page.locator('[data-testid="active-variation-name"]')).toHaveText('Ocean');
+    await expect(page.locator('[data-testid="rotation-lock-toggle"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(`[data-testid="tab-lock-${oceanId}"]`)).toBeVisible();
+    await expect(page.locator('[data-testid="tab-lock-auto-light"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tab-lock-auto-dark"]')).toBeVisible();
+    await expect(page.locator('[data-testid="rotation-lock-count"]')).toHaveText('3 locked');
+
+    // Capture baseline palettes for every tab.
+    const baselineOcean = await allRoleHexes(page);
+    await page.locator('[data-testid="tab-auto-light"]').click();
+    await expect(page.locator('[data-testid="active-variation-kind"]')).toHaveText('Auto');
+    const baselineLight = await allRoleHexes(page);
+    await page.locator('[data-testid="tab-auto-dark"]').click();
+    await expect(page.locator('[data-testid="active-variation-kind"]')).toHaveText('Auto');
+    const baselineDark = await allRoleHexes(page);
+    await page.locator('[data-testid="tab-base"]').click();
+    const baselineBase = await allRoleHexes(page);
+    await waitForSaved(page);
+
+    const readAutosave = async () =>
+      JSON.parse(await readFile(path.join(userDataDir, 'autosave.json'), 'utf8')) as {
+        base: Palette;
+        variations: { id: string; kind: string; palette: Palette | null }[];
+      };
+
+    // A) Shift Base 40°: locked custom Ocean follows; auto Light/Dark follow via Base and stay Auto.
+    await page.locator('[data-testid="shift-degrees"]').fill('40');
+    await expect(page.locator('[data-testid="shift-angle-display"]')).toHaveText('40°');
+    await waitForSaved(page);
+    let saved = await readAutosave();
+    expect(saved.base).toEqual(shiftPalette(baselineBase, 40));
+    expect(saved.variations.find((variation) => variation.id === oceanId)!.palette).toEqual(
+      shiftPalette(baselineOcean, 40),
+    );
+    expect(saved.variations.find((variation) => variation.id === 'auto-light')!.palette).toBeNull();
+    expect(saved.variations.find((variation) => variation.id === 'auto-dark')!.palette).toBeNull();
+    expect(await previewPrimaryButton(page)).toBe(
+      hexToRgbString(shiftPalette(baselineBase, 40).primary),
+    );
+
+    // Reset restores Base, the locked custom follower and auto Light/Dark together.
+    await page.locator('[data-testid="shift-reset"]').click();
+    await expect(page.locator('[data-testid="shift-angle-display"]')).toHaveText('0°');
+    await waitForSaved(page);
+    saved = await readAutosave();
+    expect(saved.base).toEqual(baselineBase);
+    expect(saved.variations.find((variation) => variation.id === oceanId)!.palette).toEqual(baselineOcean);
+    expect(await allRoleHexes(page)).toEqual(baselineBase);
+
+    await page.locator('[data-testid="tab-auto-light"]').click();
+    await expect(page.locator('[data-testid="active-variation-kind"]')).toHaveText('Auto');
+    expect(await allRoleHexes(page)).toEqual(baselineLight);
+    await page.locator('[data-testid="tab-auto-dark"]').click();
+    await expect(page.locator('[data-testid="active-variation-kind"]')).toHaveText('Auto');
+    expect(await allRoleHexes(page)).toEqual(baselineDark);
+    await page.locator('[data-testid="tab-base"]').click();
+
+    // B) Lock Base too: shifting any custom tab carries auto Light/Dark along without detaching them.
+    await page.locator('[data-testid="lock-chip-base"]').click();
+    await expect(page.locator('[data-testid="lock-chip-base"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-testid="rotation-lock-count"]')).toHaveText('4 locked');
+    await page.locator(`[data-testid="tab-${oceanId}"]`).click();
+    await page.locator('[data-testid="shift-degrees"]').fill('60');
+    await expect(page.locator('[data-testid="active-variation-kind"]')).toHaveText('Custom');
+    await waitForSaved(page);
+    saved = await readAutosave();
+    expect(saved.base).toEqual(shiftPalette(baselineBase, 60));
+    expect(saved.variations.find((variation) => variation.id === oceanId)!.palette).toEqual(
+      shiftPalette(baselineOcean, 60),
+    );
+    expect(saved.variations.find((variation) => variation.id === 'auto-light')).toMatchObject({
+      kind: 'auto-light',
+      palette: null,
+    });
+    expect(saved.variations.find((variation) => variation.id === 'auto-dark')).toMatchObject({
+      kind: 'auto-dark',
+      palette: null,
+    });
+    await page.locator('[data-testid="shift-reset"]').click();
+    await waitForSaved(page);
+    saved = await readAutosave();
+    expect(saved.base).toEqual(baselineBase);
+    expect(saved.variations.find((variation) => variation.id === oceanId)!.palette).toEqual(baselineOcean);
+    await page.locator('[data-testid="tab-auto-light"]').click();
+    await expect(page.locator('[data-testid="active-variation-kind"]')).toHaveText('Auto');
+    expect(await allRoleHexes(page)).toEqual(baselineLight);
+
+    // C) Unlock Ocean: shifting Base now leaves Ocean untouched while locked Light/Dark still follow Base.
+    await page.locator('[data-testid="tab-base"]').click();
+    await page.locator(`[data-testid="lock-chip-${oceanId}"]`).click();
+    await expect(page.locator(`[data-testid="lock-chip-${oceanId}"]`)).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('[data-testid="shift-degrees"]').fill('30');
+    await waitForSaved(page);
+    saved = await readAutosave();
+    expect(saved.base).toEqual(shiftPalette(baselineBase, 30));
+    expect(saved.variations.find((variation) => variation.id === oceanId)!.palette).toEqual(baselineOcean);
+    await expect(page.locator(`[data-testid="tab-lock-${oceanId}"]`)).toHaveCount(0);
+    await page.locator('[data-testid="shift-reset"]').click();
+    await waitForSaved(page);
+
+    // D) With Base unlocked, a locked auto tab follows a custom shift by detaching into a Custom snapshot.
+    await page.locator('[data-testid="lock-chip-base"]').click();
+    await expect(page.locator('[data-testid="rotation-lock-count"]')).toHaveText('2 locked');
+    await page.locator(`[data-testid="tab-${oceanId}"]`).click();
+    await page.locator('[data-testid="shift-degrees"]').fill('20');
+    await waitForSaved(page);
+    saved = await readAutosave();
+    expect(saved.base).toEqual(baselineBase);
+    expect(saved.variations.find((variation) => variation.id === oceanId)!.palette).toEqual(
+      shiftPalette(baselineOcean, 20),
+    );
+    expect(saved.variations.find((variation) => variation.id === 'auto-light')).toMatchObject({
+      kind: 'custom',
+      palette: shiftPalette(baselineLight, 20),
+    });
+    expect(saved.variations.find((variation) => variation.id === 'auto-dark')).toMatchObject({
+      kind: 'custom',
+      palette: shiftPalette(baselineDark, 20),
+    });
+    await page.locator('[data-testid="tab-auto-light"]').click();
+    await expect(page.locator('[data-testid="active-variation-kind"]')).toHaveText('Custom');
+    expect(await allRoleHexes(page)).toEqual(shiftPalette(baselineLight, 20));
+    expect(second.consoleErrors).toEqual([]);
+  } finally {
+    await second.app.close();
   }
 });

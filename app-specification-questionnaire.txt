@@ -21,6 +21,7 @@ MODEL:   DeepSeek V4.1 Flash 1214
 STATUS:  Answers confirmed with the assistant on 2026-12-16.
          Full specification and build plan: PLAN.md
          Implemented as v1.0.0 on 2026-12-16 (see PLAN.md §13).
+         v1.1.0 added per-variation rotation locks (PLAN.md §14).
 ====================================================================
 
 
@@ -103,9 +104,10 @@ STATUS:  Answers confirmed with the assistant on 2026-12-16.
 
 3.3 What are the nice-to-have features for later?
 
->Lock individual swatches against randomise/shift; additional export
->formats (JSON tokens, SCSS/LESS, Tailwind); macOS signed/notarised
->build; optional JSON project export shortcut; extra preview themes.
+>Lock individual swatches against randomise/shift (whole-variation
+>rotation locks were added in v1.1.0); additional export formats
+>(JSON tokens, SCSS/LESS, Tailwind); macOS signed/notarised build;
+>optional JSON project export shortcut; extra preview themes.
 
 3.4 What is explicitly out of scope (things it must NOT do)?
 

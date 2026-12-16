@@ -5,7 +5,7 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-const target = path.resolve(process.argv[2] ?? 'release/CSS-Palette-Creator-1.0.0-portable.exe');
+const target = path.resolve(process.argv[2] ?? 'release/CSS-Palette-Creator-1.1.0-portable.exe');
 if (!existsSync(target)) {
   console.error('Portable executable not found:', target);
   process.exit(1);
