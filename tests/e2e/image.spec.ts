@@ -153,11 +153,18 @@ test('14b. image tool: upload, automatic dominant colour, manual crosshair, appl
     expect(dominantCrossX).toBeGreaterThan(0);
     expect(dominantCrossX).toBeLessThanOrEqual(70.01);
 
-    // Manual crosshair targeting: click near the right edge to sample the blue region.
+    // Manual crosshair: hovering only previews; it must not change the selected anchor.
     const wrap = page.locator('[data-testid="image-canvas-wrap"]');
     const box = await wrap.boundingBox();
     expect(box).not.toBeNull();
     await page.mouse.move(box!.x + box!.width * 0.9, box!.y + box!.height * 0.5);
+    await expect(page.locator('[data-testid="image-hint"]')).toContainText('Crosshair preview #1e90ff');
+    await expect(page.locator('[data-testid="anchor-hex"]')).toHaveText('#e85a1e');
+    await expect(page.locator('[data-testid="image-preview-hex-primary"]')).toHaveText('#e85a1e');
+    await expect(page.locator('[data-testid="auto-dominant-checkbox"]')).toBeChecked();
+    await expect(page.locator('[data-testid="sample-mode-tag"]')).toHaveText('Auto dominant');
+
+    // Clicking selects the blue pixel under the crosshair and switches to manual mode.
     await page.mouse.down();
     await page.mouse.up();
     await expect(page.locator('[data-testid="auto-dominant-checkbox"]')).not.toBeChecked();
@@ -180,17 +187,43 @@ test('14b. image tool: upload, automatic dominant colour, manual crosshair, appl
     expect(manualCross.y).toBeGreaterThan(48);
     expect(manualCross.y).toBeLessThan(52);
 
-    // Hovering moves the crosshair live: left side samples orange again.
+    // Moving the crosshair afterwards previews the new pixel but keeps the selected blue colour.
     await page.mouse.move(box!.x + box!.width * 0.2, box!.y + box!.height * 0.3);
-    await expect(page.locator('[data-testid="anchor-hex"]')).toHaveText('#e85a1e');
-    await expect(page.locator('[data-testid="image-preview-hex-primary"]')).toHaveText('#e85a1e');
+    await expect(page.locator('[data-testid="image-hint"]')).toContainText('Crosshair preview #e85a1e');
+    await expect(page.locator('[data-testid="anchor-hex"]')).toHaveText('#1e90ff');
+    await expect(page.locator('[data-testid="image-preview-hex-primary"]')).toHaveText('#1e90ff');
+    await expect(page.locator('[data-testid="image-preview-swatch-primary"]')).toHaveCSS(
+      'background-color',
+      'rgb(30, 144, 255)',
+    );
+    await expect(page.locator('[data-testid="sample-mode-tag"]')).toHaveText('Manual crosshair');
     const hoverCrossX = await page
       .locator('[data-testid="sample-crosshair"]')
       .evaluate((element) => Number.parseFloat(getComputedStyle(element).getPropertyValue('--cross-x')));
     expect(hoverCrossX).toBeGreaterThan(18);
     expect(hoverCrossX).toBeLessThan(22);
 
-    // Turning automatic extraction back on returns to the dominant colour.
+    // Leaving the image snaps the crosshair back to the selected pixel without changing the anchor.
+    await page.mouse.move(box!.x - 20, box!.y - 20);
+    const parkedCrossX = await page
+      .locator('[data-testid="sample-crosshair"]')
+      .evaluate((element) => Number.parseFloat(getComputedStyle(element).getPropertyValue('--cross-x')));
+    expect(parkedCrossX).toBeGreaterThan(88);
+    expect(parkedCrossX).toBeLessThan(92);
+    await expect(page.locator('[data-testid="anchor-hex"]')).toHaveText('#1e90ff');
+
+    // Clicking the left side commits orange instead.
+    await page.mouse.move(box!.x + box!.width * 0.2, box!.y + box!.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.locator('[data-testid="anchor-hex"]')).toHaveText('#e85a1e');
+    await expect(page.locator('[data-testid="image-preview-hex-primary"]')).toHaveText('#e85a1e');
+    await expect(page.locator('[data-testid="image-preview-swatch-primary"]')).toHaveCSS(
+      'background-color',
+      'rgb(232, 90, 30)',
+    );
+
+    // Turning automatic extraction back on returns to the dominant colour...
     const autoCheckbox = page.locator('[data-testid="auto-dominant-checkbox"]');
     await autoCheckbox.check();
     await expect(autoCheckbox).toBeChecked();
@@ -198,10 +231,19 @@ test('14b. image tool: upload, automatic dominant colour, manual crosshair, appl
     await expect(page.locator('[data-testid="anchor-hex"]')).toHaveText('#e85a1e');
     await expect(page.locator('[data-testid="image-preview-hex-primary"]')).toHaveText('#e85a1e');
 
-    // Manually pick blue again, choose triadic, and apply to the active Base tab.
+    // ...hovering previews blue while auto stays on and the anchor stays orange...
     await page.mouse.move(box!.x + box!.width * 0.9, box!.y + box!.height * 0.5);
+    await expect(page.locator('[data-testid="image-hint"]')).toContainText('Crosshair preview #1e90ff');
+    await expect(page.locator('[data-testid="anchor-hex"]')).toHaveText('#e85a1e');
+    await expect(autoCheckbox).toBeChecked();
+
+    // ...and clicking commits blue, switches auto off, then we choose triadic and apply to Base.
+    await page.mouse.down();
+    await page.mouse.up();
     await expect(page.locator('[data-testid="anchor-hex"]')).toHaveText('#1e90ff');
+    await expect(page.locator('[data-testid="image-preview-hex-primary"]')).toHaveText('#1e90ff');
     await expect(autoCheckbox).not.toBeChecked();
+    await expect(page.locator('[data-testid="sample-mode-tag"]')).toHaveText('Manual crosshair');
     await page.locator('[data-testid="image-convention-select"]').selectOption('triadic');
     const preview = await modalPreviewHexes(page);
     expect(preview.primary).toBe('#1e90ff');

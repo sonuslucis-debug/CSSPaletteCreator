@@ -73,6 +73,8 @@ export function ImageThemeModal({
 }: ImageThemeModalProps) {
   const [loadedImage, setLoadedImage] = useState<LoadedImage | null>(null);
   const [crosshair, setCrosshair] = useState<{ x: number; y: number } | null>(null);
+  const [selectedPoint, setSelectedPoint] = useState<{ x: number; y: number } | null>(null);
+  const [hover, setHover] = useState<{ x: number; y: number; hex: string | null } | null>(null);
   const [anchorHex, setAnchorHex] = useState<string | null>(null);
   const [sourceKind, setSourceKind] = useState<ImageThemeSource>('image');
   const [autoDominant, setAutoDominant] = useState(true);
@@ -91,6 +93,7 @@ export function ImageThemeModal({
   const wrapRef = useRef<HTMLDivElement>(null);
   const mountedRef = useRef(true);
   const loadTokenRef = useRef(0);
+  const touchDragRef = useRef<number | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -114,6 +117,9 @@ export function ImageThemeModal({
   const useColourValue = useCallback((hex: string) => {
     setLoadedImage(null);
     setCrosshair(null);
+    setSelectedPoint(null);
+    setHover(null);
+    touchDragRef.current = null;
     setAutoDominant(false);
     setDominantShare(null);
     setSampleNotice(null);
@@ -182,7 +188,11 @@ export function ImageThemeModal({
         imageData,
       };
       setLoadedImage(nextImage);
-      setCrosshair({ x: dominant.x, y: dominant.y });
+      const dominantPoint = { x: dominant.x, y: dominant.y };
+      setSelectedPoint(dominantPoint);
+      setCrosshair(dominantPoint);
+      setHover(null);
+      touchDragRef.current = null;
       setAutoDominant(true);
       setSourceKind('image');
       setAnchorHex(dominant.hex);
@@ -286,46 +296,114 @@ export function ImageThemeModal({
     if (checked && loadedImage) {
       const dominant = extractDominantColour(loadedImage.imageData);
       if (dominant) {
+        const dominantPoint = { x: dominant.x, y: dominant.y };
         setAnchorHex(dominant.hex);
-        setCrosshair({ x: dominant.x, y: dominant.y });
+        setSelectedPoint(dominantPoint);
+        setCrosshair(dominantPoint);
+        setHover(null);
         setSourceKind('image');
         setDominantShare(dominant.share);
         setSampleNotice(null);
         setError(null);
       }
+    } else if (!checked) {
+      // Keep the current selection; snap the crosshair back to the selected pixel.
+      setHover(null);
+      if (selectedPoint) setCrosshair(selectedPoint);
     }
   };
 
-  const handlePointerSample = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const pointFromPointer = (event: ReactPointerEvent<HTMLDivElement>): { x: number; y: number } | null => {
     const image = loadedImage;
     const wrap = wrapRef.current;
-    if (!image || !wrap) return;
+    if (!image || !wrap) return null;
     const rect = wrap.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+    if (rect.width <= 0 || rect.height <= 0) return null;
     const relX = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
     const relY = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-    const x = Math.min(image.width - 1, Math.floor(relX * image.width));
-    const y = Math.min(image.height - 1, Math.floor(relY * image.height));
+    return {
+      x: Math.min(image.width - 1, Math.floor(relX * image.width)),
+      y: Math.min(image.height - 1, Math.floor(relY * image.height)),
+    };
+  };
 
-    setCrosshair({ x, y });
-    if (autoDominant) setAutoDominant(false);
-    const sampled = sampleImagePixel(image.imageData, x, y);
-    if (sampled) {
-      setAnchorHex(sampled);
-      setSourceKind('image');
-      setDominantShare(null);
-      setSampleNotice(null);
-    } else {
-      setSampleNotice('Transparent pixel — move the crosshair to a coloured area.');
+  const sampleAt = (point: { x: number; y: number }): string | null => {
+    const image = loadedImage;
+    return image ? sampleImagePixel(image.imageData, point.x, point.y) : null;
+  };
+
+  /** Moves the crosshair and previews the hovered pixel WITHOUT changing the selected anchor. */
+  const previewPointerAt = (point: { x: number; y: number }): string | null => {
+    const sampled = sampleAt(point);
+    setCrosshair(point);
+    setHover({ ...point, hex: sampled });
+    return sampled;
+  };
+
+  /** Commits the colour under the crosshair to the anchor (only called on click / touch release). */
+  const commitSelection = (point: { x: number; y: number }, sampled: string | null) => {
+    setCrosshair(point);
+    setHover(null);
+    if (!sampled) {
+      setSampleNotice('Transparent pixel — click a coloured area to select.');
+      return;
     }
+    setAnchorHex(sampled);
+    setSourceKind('image');
+    setSelectedPoint(point);
+    setAutoDominant(false);
+    setDominantShare(null);
+    setSampleNotice(null);
+    setError(null);
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const point = pointFromPointer(event);
+    if (!point) return;
+    previewPointerAt(point);
   };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== 'mouse') {
-      event.preventDefault();
-      event.currentTarget.setPointerCapture(event.pointerId);
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const point = pointFromPointer(event);
+    if (!point) return;
+
+    if (event.pointerType === 'mouse') {
+      // Mouse: click immediately selects the colour under the crosshair.
+      commitSelection(point, previewPointerAt(point));
+      return;
     }
-    handlePointerSample(event);
+
+    // Touch / pen: drag to aim (preview only), then release to select.
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    touchDragRef.current = event.pointerId;
+    previewPointerAt(point);
+  };
+
+  const handlePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (touchDragRef.current !== event.pointerId) return;
+    touchDragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    const point = pointFromPointer(event);
+    if (!point) return;
+    commitSelection(point, sampleAt(point));
+  };
+
+  const handlePointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (touchDragRef.current !== event.pointerId) return;
+    touchDragRef.current = null;
+    setHover(null);
+    if (selectedPoint) setCrosshair(selectedPoint);
+  };
+
+  const handlePointerLeave = () => {
+    if (touchDragRef.current !== null) return;
+    setHover(null);
+    setSampleNotice(null);
+    if (selectedPoint) setCrosshair(selectedPoint);
   };
 
   const handleColourUse = () => {
@@ -351,17 +429,22 @@ export function ImageThemeModal({
           ? `Replaces the palette in “${activeName}”.`
           : `Detaches the auto “${activeName}” tab into a Custom snapshot.`;
 
-  const hintText = loadedImage
+  const modeHint = loadedImage
     ? autoDominant
-      ? `Dominant colour taken from the most frequent pixels${dominantShare !== null ? ` (${Math.round(dominantShare * 100)}% of sampled pixels)` : ''}. Move the crosshair over the image to pick any colour.`
-      : 'Crosshair mode: move over the image and click or drag to sample the colour underneath.'
+      ? `Dominant colour taken from the most frequent pixels${dominantShare !== null ? ` (${Math.round(dominantShare * 100)}% of sampled pixels)` : ''}. Hover to preview a pixel and click to select it.`
+      : 'Crosshair mode: hover to preview the colour under the crosshair, then click to select it.'
     : 'Choose an image, drop it here or paste from the clipboard (Ctrl+V). Flat colour swatches work too.';
+  const hintText = hover
+    ? hover.hex
+      ? `Crosshair preview ${hover.hex} — click to select this colour.`
+      : 'Crosshair is over a transparent pixel — move to a coloured area to select.'
+    : modeHint;
 
   const crosshairStyle = crosshair
     ? ({
         '--cross-x': `${((crosshair.x + 0.5) / (loadedImage?.width ?? 1)) * 100}%`,
         '--cross-y': `${((crosshair.y + 0.5) / (loadedImage?.height ?? 1)) * 100}%`,
-        '--sample-color': anchorHex ?? '#ffffff',
+        '--sample-color': hover?.hex ?? anchorHex ?? '#ffffff',
       } as CSSProperties)
     : undefined;
 
@@ -429,8 +512,11 @@ export function ImageThemeModal({
                   className="image-canvas-wrap"
                   style={{ width: displaySize.width, height: displaySize.height }}
                   data-testid="image-canvas-wrap"
-                  onPointerMove={handlePointerSample}
+                  onPointerMove={handlePointerMove}
                   onPointerDown={handlePointerDown}
+                  onPointerUp={handlePointerUp}
+                  onPointerCancel={handlePointerCancel}
+                  onPointerLeave={handlePointerLeave}
                 >
                   <canvas
                     ref={canvasRef}

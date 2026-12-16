@@ -4,19 +4,19 @@ A self-contained, offline Windows desktop app for designing CSS colour palettes 
 
 ![CSS Palette Creator main window — Jupiter Light app chrome](docs/screenshots/01-main-jupiter-light.png)
 
-**Version 1.2.0** · Windows 10/11 portable EXE · Fully offline · MIT licence
+**Version 1.2.1** · Windows 10/11 portable EXE · Fully offline · MIT licence
 
 ---
 
 ## Download and run
 
-1. Download `CSS-Palette-Creator-1.2.0-portable.exe` from the repository release assets (or build it locally with `npm run dist`, output goes to `release/`).
+1. Download `CSS-Palette-Creator-1.2.1-portable.exe` from the repository release assets (or build it locally with `npm run dist`, output goes to `release/`).
 2. Double-click the EXE. It is fully portable: no installer, no admin rights and no runtime to install.
 3. The app opens in the **Jupiter Light** app chrome with the starter **Jupiter** theme and its **Base**, **Light** and **Dark** tabs.
 
 > The EXE is currently unsigned, so Windows SmartScreen may show a warning on first run. See [Known limitations](#known-limitations).
 
-Release build (v1.2.0): **106.6 MB** — SHA-256 `EC490DB8FB5CE97145FE820A3CED4D5CC0C3FF3511C7E99AF7C481488ECD6EA9`
+Release build (v1.2.1): **106.6 MB** — SHA-256 `62A57D8F15CED0214A07EA6246B545DA968537444BF06310EA058DF1BF4E2D51`
 
 ---
 
@@ -25,7 +25,7 @@ Release build (v1.2.0): **106.6 MB** — SHA-256 `EC490DB8FB5CE97145FE820A3CED4D
 - **Create from image or swatch (v1.2)** — press **From Image** to open the theme extractor:
   - **Upload, drop or paste** an image or flat colour swatch (PNG, JPEG, WebP, GIF or BMP up to 25 MB). Images stay on the device and are never uploaded.
   - **Automatic dominant-colour extraction** runs when an image loads (and can be toggled with *Auto dominant colour*): the most frequent colour bucket is averaged and the crosshair jumps to a representative pixel.
-  - **Manual crosshair targeting** — move the pointer over the image and click or drag to sample any pixel; the crosshair follows the pointer and shows the selected colour at its centre. Transparent pixels are skipped; semi-transparent pixels are composited over white.
+  - **Manual crosshair targeting** — move the pointer over the image to aim: the crosshair lines, centre ring and hint preview the hovered pixel without changing the selected colour. **Click** to select/commit that colour; moving afterwards keeps previewing pixels but does not change the selected colour until the next click. Leaving the image snaps the crosshair back to the selected pixel. Touch/pen users drag to aim and release to select. Transparent pixels cannot be selected; semi-transparent pixels are composited over white.
   - **Flat colour entry** — type or paste a hex, `rgb()`/`rgba()` or `hsl()`/`hsla()` value instead of using an image.
   - **Exact anchor as Primary** — the sampled or entered colour becomes `primary` unchanged (marked *Exact* in the preview); supporting roles use the chosen convention's hue offsets from the anchor hue, neutrals are tinted from it, and the palette uses the active tab's light/dark ground.
   - **Apply** as a new custom variation named **Image** or **Swatch** (unlocked, origin `image`) or directly to the active tab (Base updates and auto Light/Dark follow; custom is replaced; an auto tab detaches to Custom).
@@ -94,7 +94,7 @@ Release build (v1.2.0): **106.6 MB** — SHA-256 `EC490DB8FB5CE97145FE820A3CED4D
 1. Press **From Image** in the header to open **Create from image or swatch**.
 2. Add an image with **Choose Image…**, by dragging a file onto the dialog, or by pasting an image from the clipboard (`Ctrl+V`). Supported formats: PNG, JPEG, WebP, GIF and BMP, up to 25 MB. Everything stays local; no image data leaves the machine and images are not saved into project files.
 3. When an image loads, **Auto dominant colour** is switched on and the app automatically extracts the most frequent colour (averaged across its quantised sRGB bucket), sets it as the anchor, and places the crosshair on a representative pixel. Toggle the checkbox off and on to re-run automatic extraction.
-4. For **manual targeting**, move the pointer over the image. The crosshair lines and centre ring follow the pointer, sampling live; click or drag to keep sampling. Moving over the image switches auto mode off. Transparent pixels leave the anchor unchanged and show a notice; semi-transparent pixels are blended over white.
+4. For **manual targeting**, move the pointer over the image to place the crosshair. The crosshair lines, centre ring (showing the hovered pixel colour) and hint show a **preview** of the pixel under the pointer; the selected anchor, primary swatch, palette preview and *Auto dominant colour* state do **not** change while you move. **Click** to select the colour under the crosshair: the anchor and primary update to that exact colour, the crosshair stays at the clicked pixel, auto mode switches off (tag changes to *Manual crosshair*) and the hint confirms the selection. Moving the pointer afterwards previews other pixels but leaves the selected colour unchanged until you click again. Leaving the image snaps the crosshair back to the selected pixel. Touch/pen users drag to aim and release to select. Clicking a transparent pixel does not change the anchor and shows a notice; semi-transparent pixels are blended over white.
 5. For a **flat colour**, type or paste a value into **Or enter / paste a flat colour** (`#e85a1e`, `e85a1e`, `rgb(232, 90, 30)`, `rgba(...)`, `hsl(24, 82%, 51%)`, `hsla(...)`) and press `Enter` or **Use colour**. Alpha components are ignored for the anchor.
 6. Choose a **Colour convention** (defaults to the convention currently selected in the app) and review the 12-role **Palette preview**. The sampled/entered colour is always `primary` exactly, highlighted with **Exact** and shown in the **Anchor → Primary (exact)** readout.
 7. Choose how to apply the palette:
@@ -269,10 +269,10 @@ See [`PLAN.md`](PLAN.md) for the full specification, design reasoning and test s
 | Unit tests (`npm test`, Vitest 5) | **107 passed** across 6 files — colour conversions/contrast/hue rotation and CSS colour parsing, 8 convention generators (hue relationships, wrapping at 0°, schemes, determinism, anchor-based generation with exact primary), Light/Dark derivation contrast and hue preservation, project mutations/validation/name rules, image-origin variations, rotation lock toggling/ordering/delete cleanup/legacy project parsing, pixel sampling/alpha flattening/dominant-colour extraction, export formatting/slug uniqueness/filename safety |
 | E2E/UI tests (`npm run test:e2e`, Playwright 1.66 + Electron 45) | **17 passed** — launch/offline/CSP/fonts, editing + validation + picker, relaunch persistence, auto Light/Dark live link + detach, all 8 randomise conventions + detach, wheel shift/nudges/slider/reset + detach, theme/variation naming + add menu, delete safety + auto re-add, compare view, CSS export + overwrite + error, project save/open/corrupt/cancel, app chrome default/toggle/persistence, 1920×1080 layout with no page or panel scrolling and Compare layout, rotation locks (toolbar/chips, follow + reset together, lock persistence across relaunch, Base locked carrying auto Light/Dark, unlocked tabs staying put, unlocked Base detaching locked auto followers), image/swatch tool (14a: flat colour parsing/validation, exact primary, convention preview, new Swatch variation + persistence; 14b: upload, automatic dominant colour, manual crosshair click/hover, auto toggle, apply to Base, invalid/corrupt/transparent image errors; 14c: pasted and dropped flat colour swatch images extract exact colours and create an Image variation) |
 | Packaged smoke (`npm run smoke:packaged`) | **Pass** — packaged `win-unpacked` app loads inside `app.asar`, starts in Jupiter Light with starter palette, edits and persists autosave |
-| Portable smoke (`npm run smoke:portable`) | **Pass** — real `CSS-Palette-Creator-1.2.0-portable.exe` launches from its temp extraction, begins in Jupiter Light, edits and persists autosave, no console errors |
+| Portable smoke (`npm run smoke:portable`) | **Pass** — real `CSS-Palette-Creator-1.2.1-portable.exe` launches from its temp extraction, begins in Jupiter Light, edits and persists autosave, no console errors |
 | Offline check | E2E records every renderer request and asserts all are local `file://` URLs; production CSP has no `unsafe-eval` and no remote origins |
 
-Packaged app details: Electron 45.7.0, Chromium bundled, `asar: true`, Windows x64 portable target, **106.6 MB** (111,779,449 bytes), unsigned.
+Packaged app details: Electron 45.7.0, Chromium bundled, `asar: true`, Windows x64 portable target, **106.6 MB** (111,782,465 bytes), unsigned.
 
 ---
 
@@ -294,7 +294,7 @@ Packaged app details: Electron 45.7.0, Chromium bundled, `asar: true`, Windows x
 - **No undo/redo** in v1.
 - **Export formats**: v1 exports standalone CSS custom-property files per variation; JSON export, SCSS/LESS, Tailwind config and bundled preview HTML are possible later additions. Project JSON save/open is included for persistence.
 - **Locks**: colour-rotation locks apply to whole variation palettes; locking individual swatches against direct edits or randomise is still a planned nice-to-have.
-- **Image/swatch extraction (v1.2)**: supported image formats are PNG, JPEG, WebP, GIF and BMP up to 25 MB (HEIC, RAW, TIFF and SVG are not decoded). Extraction uses a local 4-bit-per-channel sRGB frequency histogram that picks one dominant colour plus a representative pixel; it does not cluster an image into multiple perceptual swatches. Transparent pixels are ignored and semi-transparent pixels are composited over white. The manual crosshair is pointer-driven (click/drag/touch); the colour text field provides keyboard entry. Images are processed in memory only and are not stored in autosave or project files.
+- **Image/swatch extraction (v1.2)**: supported image formats are PNG, JPEG, WebP, GIF and BMP up to 25 MB (HEIC, RAW, TIFF and SVG are not decoded). Extraction uses a local 4-bit-per-channel sRGB frequency histogram that picks one dominant colour plus a representative pixel; it does not cluster an image into multiple perceptual swatches. Transparent pixels are ignored and semi-transparent pixels are composited over white. The manual crosshair is pointer-driven (hover to preview, click to select, touch drag to aim and release to select); the colour text field provides keyboard entry. Images are processed in memory only and are not stored in autosave or project files.
 - Automatically derived palettes aim for WCAG AA contrast for key text pairs, but user-edited palettes can be low contrast by choice; the app shows ratios rather than blocking edits.
 - The Compare grid and main layout are designed for 1920×1080 and above; smaller windows work with scrolling and responsive tweaks down to the 1120×680 minimum window size.
 

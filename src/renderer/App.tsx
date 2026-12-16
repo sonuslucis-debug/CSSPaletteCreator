@@ -551,7 +551,7 @@ export default function App() {
   });
 
   const saveLabel = SAVE_LABELS[saveStatus];
-  const version = appInfo?.version ?? '1.2.0';
+  const version = appInfo?.version ?? '1.2.1';
   const canAddAutoLight = !hasAutoKind(project, 'auto-light');
   const canAddAutoDark = !hasAutoKind(project, 'auto-dark');
 

@@ -23,6 +23,7 @@ STATUS:  Answers confirmed with the assistant on 2026-12-16.
          Implemented as v1.0.0 on 2026-12-16 (see PLAN.md §13).
          v1.1.0 added per-variation rotation locks (PLAN.md §14).
          v1.2.0 added image/swatch theme extraction (PLAN.md §15).
+         v1.2.1 fixed image-crosshair selection to click-to-select (PLAN.md §16).
 ====================================================================
 
 

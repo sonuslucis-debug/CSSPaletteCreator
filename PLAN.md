@@ -1,6 +1,6 @@
 # CSS Palette Creator — Specification & Build Plan
 
-**Status:** Implemented and verified — v1.2.0 (2026-12-16; rotation locks and image/swatch theme extraction added)
+**Status:** Implemented and verified — v1.2.1 (2026-12-16; rotation locks, image/swatch theme extraction and click-to-select crosshair fix)
 **Date:** 2026-12-16
 **Repository:** https://github.com/sonuslucis-debug/CSS-Palette-Creator (private, MIT)
 
@@ -570,7 +570,7 @@ Allow an image or flat colour swatch to be uploaded/pasted into the app and extr
 - **Entry point:** new **From Image** header button opens the `Create from image or swatch` modal (`ImageThemeModal`, size `xl`).
 - **Image input:** hidden file input (`Choose Image…` / `Choose Another…`), drag-and-drop onto the sampler, and clipboard paste (`Ctrl+V` via a document `paste` listener while the modal is open). Supported decoders are Chromium-native PNG, JPEG, WebP, GIF and BMP; maximum file size 25 MB. No image bytes leave the renderer; no main-process/network changes were needed.
 - **Decoding/sampling:** `createImageBitmap(file)` draws the image into an in-memory canvas scaled down to at most 800×560; pixel reads use `getImageData`. Canvas display is limited to 460×330 inside a checkerboard-backed stage; pointer coordinates map to image pixels using the wrapper rect. Large/tiny images are letterboxed inside their own wrapper with CSS `image-rendering: pixelated` for images ≤ 32 px on either axis.
-- **Manual crosshair:** `.sample-crosshair` overlays full-span vertical/horizontal 1px hairlines (white with dark halo) and a 20px ring with a 6px centre dot filled with the anchor colour at `--cross-x` / `--cross-y`. Pointer move/down (and touch drag) sample the pixel under the crosshair live; clicking/dragging works, hover also live-updates. Moving over the image switches `Auto dominant colour` off. Out-of-bounds is clamped; fully transparent pixels (alpha < 16) move the crosshair but keep the previous anchor and show a notice; semi-transparent pixels are composited over white.
+- **Manual crosshair:** `.sample-crosshair` overlays full-span vertical/horizontal 1px hairlines (white with dark halo) and a 20px ring with a 6px centre dot at `--cross-x` / `--cross-y`; the dot shows the hovered preview colour (`--sample-color`) or the committed anchor when not hovering. Pointer hover moves the crosshair and shows a live **preview** of the pixel under it (hint text and centre dot) while leaving the anchor, primary preview and auto-dominant state untouched. **Clicking** commits the pixel under the crosshair to the anchor, switches auto mode off, records the clicked position as the selected point, and parks the crosshair there; moving afterwards previews other pixels without altering the selected colour until the next click. Pointer leave snaps the crosshair back to the selected point. Touch/pen drag aims with preview and commits on release. Out-of-bounds is clamped; clicking a fully transparent pixel (alpha < 16) leaves the anchor unchanged and shows a notice; semi-transparent pixels are composited over white.
 - **Automatic dominant-colour extraction:** `extractDominantColour(imageData)` samples opaque pixels with a stride capped near 120 000 samples, buckets them into 4096 4-bit-per-channel sRGB bins, picks the most populated bucket (tie-break lower key), averages its actual pixels (so a flat swatch returns its exact colour) and finds the sampled pixel closest to that mean as the crosshair position; returns `{ hex, x, y, share, opaqueSamples }` or null when no opaque pixels exist. On image load auto mode is enabled and the dominant colour becomes the anchor; the `Auto dominant colour` checkbox re-runs extraction when checked again (disabled without an image). `share` is surfaced in the hint as a percentage of sampled pixels.
 - **Flat colour entry:** text field accepts hex (`#rgb`/`#rrggbb`/bare), `rgb()`/`rgba()` (comma or space separated, numeric or percent channels) and `hsl()`/`hsla()` (number or `deg` hue); alpha is ignored. `parseColourValue` returns canonical hex or null; invalid input shows an inline error and leaves Apply disabled. `Enter` or **Use colour** applies the value, clears any loaded image, switches the suggested new-variation name to `Swatch` and shows the anchor swatch/hex.
 - **Anchor and preview:** anchor readout shows a 40px swatch and monospace hex (`Anchor → Primary (exact)`); the preview lists all 12 roles with swatches and hexes, with the Primary row highlighted and tagged **Exact**. Convention select reuses all 8 existing conventions and descriptions. Preview uses `generatePaletteFromAnchor(convention, anchorHex, { seed: stableSeed(`${anchorHex}:${convention}:${scheme}`), scheme })` where `scheme` is the active tab's light/dark ground; supporting chromatic roles take the convention's hue offsets from the anchor hue (or independent random hues for `free`) with the existing S/L templates, and neutrals are tinted from the anchor hue. `primary` is set to the normalized anchor hex without any tuning.
@@ -592,3 +592,36 @@ Allow an image or flat colour swatch to be uploaded/pasted into the app and extr
 | `npm run smoke:packaged` | **Pass** — version 1.2.0 packaged app loads, starts in Jupiter Light, edits persist |
 | `npm run smoke:portable` | **Pass** — portable 1.2.0 EXE launches via CDP, starts in Jupiter Light, edits persist, no console errors |
 | Release | Tag `v1.2.0` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSS-Palette-Creator/releases/tag/v1.2.0 |
+
+---
+
+## 16. v1.2.1 bug fix — click-to-select crosshair semantics (2026-12-16)
+
+### 16.1 Reported issue
+
+"The crosshair selection isn't working as I intended. It's not selecting properly, with a click, the crosshair still changes the current colour when moved." In v1.2.0 the sampler updated the anchor colour live on every pointer move, including after a click, so clicking did not behave as a committed selection and the primary colour kept changing as the pointer moved.
+
+### 16.2 Behaviour fixed
+
+- **Hover is now preview-only:** moving over the image moves the crosshair and updates a hover preview (hint text `Crosshair preview #rrggbb — click to select this colour.`, centre target dot colour via `--sample-color`). Hovering no longer changes the anchor colour, the primary preview swatch, the `Anchor → Primary (exact)` readout, `Auto dominant colour` or the mode tag.
+- **Click commits the selection:** left mouse click (pointerdown) on the image selects the pixel under the crosshair: anchor/primary update to that exact colour, the clicked position is stored as the selected point, the crosshair parks there, the hint clears, auto mode switches off (`Manual crosshair` tag) and the toast/preview remain stable.
+- **Moving after a click no longer changes the selected colour:** subsequent pointer movement previews new pixels (crosshair position, centre dot preview colour and hint) while the anchor and primary palette stay on the clicked colour until the next click.
+- **Pointer leave** returns the crosshair to the selected pixel and clears hover preview/notices; the anchor is unchanged.
+- **Touch / pen:** pointerdown + drag previews under the crosshair with pointer capture; releasing commits the final pixel. Cancel restores the selected point.
+- **Transparent clicks:** clicking a transparent pixel does not alter the anchor; a notice `Transparent pixel — click a coloured area to select.` is shown. Hover over transparent pixels shows a preview hint that the pixel is transparent.
+- **Auto dominant toggle:** checking it re-extracts the dominant colour, sets it as the selected point and parks the crosshair there; unchecking keeps the current selection and parks the crosshair at the selected point.
+- **Text colour** selection clears any selected image point/hover state as before.
+- **Files touched:** `src/renderer/components/ImageThemeModal.tsx` (new `selectedPoint`/`hover` state, preview vs commit handlers, pointer up/cancel/leave handlers, hint and crosshair colour logic, touch release selection), `tests/e2e/image.spec.ts` (scenario 14b expanded with regression assertions for hover-without-change, click commit, move-after-click stability, pointer-leave snap-back, second click, auto toggle preview), README/PLAN wording, version bump to 1.2.1.
+
+### 16.3 Verification (v1.2.1)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | Pass |
+| `npm test` | **107 passed** in 6 files |
+| `npm run test:e2e` | **17 passed** (updated 14b proves hover preview does not change anchor/primary or auto state; click selects and switches mode; moving after click previews but keeps selected colour; pointer leave snaps back; second click commits; auto toggle re-extracts and hover still does not change anchor; all earlier scenarios still pass with software rendering) |
+| Screenshots regenerated | `docs/screenshots/` refreshed at v1.2.1; 05 shows the crosshair parked on the auto-dominant representative pixel |
+| `npm run dist` | `release/CSS-Palette-Creator-1.2.1-portable.exe` — **106.6 MB** (111,782,465 bytes), SHA-256 `62A57D8F15CED0214A07EA6246B545DA968537444BF06310EA058DF1BF4E2D51` |
+| `npm run smoke:packaged` | **Pass** — version 1.2.1 packaged app loads, starts in Jupiter Light, edits persist |
+| `npm run smoke:portable` | **Pass** — portable 1.2.1 EXE launches via CDP, starts in Jupiter Light, edits persist, no console errors |
+| Release | Tag `v1.2.1` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSS-Palette-Creator/releases/tag/v1.2.1 |
