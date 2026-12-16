@@ -20,6 +20,7 @@ MODEL:   DeepSeek V4.1 Flash 1214
 ====================================================================
 STATUS:  Answers confirmed with the assistant on 2026-12-16.
          Full specification and build plan: PLAN.md
+         Implemented as v1.0.0 on 2026-12-16 (see PLAN.md §13).
 ====================================================================
 
 
@@ -171,8 +172,9 @@ STATUS:  Answers confirmed with the assistant on 2026-12-16.
 
 > There are two themes supplied as CSS in the \style directory
 
->Resolved: the app chrome uses the supplied Jupiter Dark/Light CSS via
->a persisted toggle; the preview area uses the user's palette.
+>Resolved: the app chrome uses the supplied Jupiter CSS with a
+>persisted toggle. Jupiter Light is the default; Jupiter Dark is one
+>click away. The preview area uses the user's palette.
 
 5.3 Any reference apps, screenshots, or examples to match?
 

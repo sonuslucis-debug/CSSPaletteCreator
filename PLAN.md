@@ -1,6 +1,6 @@
 # CSS Palette Creator — Specification & Build Plan
 
-**Status:** Planning complete — awaiting approval to start implementation
+**Status:** Implemented and verified — v1.0.0 (2026-12-16)
 **Date:** 2026-12-16
 **Repository:** https://github.com/sonuslucis-debug/CSS-Palette-Creator (private, MIT)
 
@@ -19,7 +19,7 @@
 | Variations | Master **Base** palette + auto-derived **Light** and **Dark** tabs + user-created custom tabs; Compare view |
 | Storage | Debounced autosave to OS app-data (`%APPDATA%` / Application Support) + explicit Save/Open `project.json` via native dialogs |
 | Export | One `.css` file per selected variation, containing `:root` CSS custom properties |
-| App styling | Supplied Jupiter Dark / Light house style, self-hosted Montserrat, supplied logo |
+| App styling | Supplied Jupiter Dark / Light house style (default: Jupiter Light), self-hosted Montserrat, supplied logo |
 | App theme credit | Design and App Direction: **Sonus Lucis** |
 | Code credit | **Built with DeepSeek V4.1 Flash 1214 via Opencode** |
 | Licence | MIT © 2026 Sonus Lucis |
@@ -178,7 +178,7 @@ interface Variation {
 
 - **Base** is always the first tab and cannot be deleted or duplicated over.
 - **Light** and **Dark** are generated live from `base` in fixed tab order right after Base. They show a `LINKED` / `AUTO` tag and refresh whenever Base changes.
-- Editing any role, randomising or wheel-shifting an auto tab **detaches** it into a `custom` variation (keeping its name and changing its tag to `CUSTOM`) so Base-driven regeneration never loses user edits. Auto tabs are always present and cannot be deleted; once detached, a variation is an ordinary custom tab that can be deleted. Users can always return to the live auto-derived Light/Dark using their auto tabs.
+- Editing any role, randomising or wheel-shifting an auto tab **detaches** it into a `custom` variation (keeping its name and changing its tag to `CUSTOM`) so Base-driven regeneration never loses user edits. A detached variation is an ordinary custom tab that can be deleted. Auto tabs of kind `auto-light` / `auto-dark` cannot be deleted; if one is no longer present, the **+** menu offers "Add auto Light" / "Add auto Dark" to create a fresh live auto tab and restores it in the fixed Light → Dark order ahead of custom tabs.
 - **Add variation:** Duplicate active, New randomised (uses selected convention), or New from Base (copy). Names auto-uniquified (`Light 2`, `Variation 3`, …).
 - Deleting the active variation selects the neighbouring tab, or Base if none remain.
 - No hard limit on variations; tab bar scrolls horizontally.
@@ -253,7 +253,7 @@ Role mapping: `primary` anchors at `h`; `secondary`, `accent`, `success`, `warni
 - Uses supplied classes: `.app > .app-header + .workspace + .app-footer`, `.panel`, `.panel__strip`, `.panel__body`, `.btn`, `.field-row`, `.table`, `.status`, `.tag`, etc.
 - **Header (58 px):** logo (`css_palette_creator_logo.png`, ~34 px), wordmark "CSS PALETTE CREATOR" with `.brand__suffix`; editable theme-name field (label `THEME NAME`, max ~60 chars); header buttons: New, Open, Save, Compare, About; app chrome theme toggle (Dark / Light). One filled accent button only on screen (see Export).
 - **Footer (26 px):** left: save status (`SAVED`, `SAVING`, `UNSAVED`, `ERROR`) + last saved time; right: active theme / variation / role count + version.
-- **App chrome theme:** Jupiter Dark (default) or Jupiter Light, persisted with the project/UI prefs. Both stylesheets are local; toggling swaps tokens without touching preview colours.
+- **App chrome theme:** Jupiter **Light** (default) or Jupiter Dark, persisted with the project/UI prefs. Both stylesheets are local; toggling swaps tokens without touching preview colours.
 
 ### 6.2 Main workspace (target 1920×1080)
 
@@ -298,7 +298,7 @@ A framed "desktop" area (palette `background`) containing:
    - tabs (one active), table with header and rows, tags/badges (success/warning/danger/info), alert callouts, progress bar
 2. **Floating dialog/modal window:** title, short text, input with validation style, Cancel + Confirm buttons, backdrop. Shows surface/border/text/overlay colours in a second surface context.
 
-Every mock colour is applied by scoping CSS custom properties on the preview root (e.g. `--pv-primary: var?` inline style `style={{ '--pv-primary': palette.primary, ... }}`); mock controls are inert for pointer/keyboard navigation (`aria-hidden="true"`, `tabIndex={-1}`) so they do not interfere with real controls or E2E.
+Every mock colour is applied by scoping CSS custom properties on the preview root (`style={{ '--pv-primary': palette.primary, ... }}`); mock controls are inert for pointer/keyboard navigation (`aria-hidden="true"`, non-focusable) so they do not interfere with real controls or E2E.
 
 ### 6.4 Compare view
 
@@ -316,7 +316,7 @@ Every mock colour is applied by scoping CSS custom properties on the preview roo
 ### 6.6 Keyboard & accessibility
 
 - All real controls reachable by Tab with visible focus from house style; buttons have text labels; inputs have labels; modal focus trap + Escape closes; dialogs use `role="dialog" aria-modal="true"`.
-- Keyboard shortcuts (via app menu / renderer): Ctrl+S save project, Ctrl+O open project, Ctrl+E export, Ctrl+Z/Y undo/redo within session (undo stack for palette edits — good-to-have but planned simple history of project snapshots), Ctrl+0 reset wheel shift? Keep listed shortcuts minimal: New Ctrl+N, Open Ctrl+O, Save Ctrl+S, Export Ctrl+E.
+- Keyboard shortcuts: Ctrl+N new theme, Ctrl+O open project, Ctrl+S save project, Ctrl+E export CSS. They are ignored while a modal is open. (Undo/redo was not included in v1.)
 - No reliance on colour alone: role names, status words (`MASTER`, `AUTO`, `CUSTOM`), labels accompany swatches.
 
 ---
@@ -419,6 +419,8 @@ Launch the built/dev Electron app via `_electron.launch`, each test on a fresh t
 11. **App theme toggle:** switch Dark ↔ Light → header/background computed colours follow Jupiter themes; persists after relaunch.
 12. **Layout:** at 1920×1080 viewport no horizontal page scroll and primary controls visible; screenshot snapshots for regression (light/dark + compare).
 
+13. **Default app theme:** a fresh install starts in the Jupiter Light house style; the toggle switches to Dark and the choice persists after relaunch.
+
 ### 9.3 Must-pass acceptance criteria
 
 - Every scenario above passes locally via `npm run test` and `npm run test:e2e`.
@@ -461,3 +463,44 @@ Each milestone ends with a Conventional Commit (or a small series) pushed to `ma
 - Committed: questionnaire answers, this plan, README, MIT licence, `.gitignore`, supplied `style/` assets.
 - Created private GitHub repository `sonuslucis-debug/CSS-Palette-Creator` and pushed `main`.
 - No application source code or dependencies scaffolded yet — that begins at M1 after plan approval.
+
+---
+
+## 13. Delivery record (M1–M6, 2026-12-16)
+
+All milestones were completed after plan approval. Final stack versions resolved at install time: Electron 45.7.0, React 19.3.1, Vite 8.4.4, TypeScript 7.0.2, esbuild 0.28.2, electron-builder 26.18.0, Playwright 1.66.0, Vitest 5.1.2.
+
+### 13.1 Implemented deviations / clarifications from the plan
+
+- **Default app chrome is Jupiter Light** (confirmed change requested before implementation); Dark remains available from the header toggle and both choices persist.
+- **Detaching auto tabs** happens in place: the edited Light/Dark tab becomes a `CUSTOM` snapshot with the same name. A detached tab is an ordinary custom tab and can be deleted. If no `auto-light` / `auto-dark` tab exists, the **+** menu offers "Add auto Light" / "Add auto Dark", inserted ahead of custom tabs in fixed Light → Dark order.
+- **No variation cap**; the tab bar scrolls horizontally (consistent with the original plan text).
+- **Undo/redo was not implemented**; keyboard shortcuts are New (Ctrl+N), Open (Ctrl+O), Save (Ctrl+S) and Export (Ctrl+E). Inline edits commit/cancel with Enter/Escape.
+- **Project JSON** is used for Save/Open project files only; CSS custom-property files remain the only export format in v1.
+- **E2E user-data isolation** uses the `CSS_PALETTE_USER_DATA` environment variable (the main process also accepts `--user-data-dir=<path>`), so every test launches against a fresh temporary profile.
+- **Native dialogs in E2E** are stubbed in the Electron main process via `electronApp.evaluate(...)` (overriding `dialog.showSaveDialog` / `dialog.showOpenDialog`); no test hooks exist in application code.
+
+### 13.2 Final verification results
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | Pass (0 errors) |
+| `npm test` (Vitest) | **74 passed** in 5 files |
+| `npm run test:e2e` (Playwright + Electron) | **13 passed** (scenario 7 split into 7a/7b; scenario 12 runs at 1920×1080 CSS viewport using `--force-device-scale-factor=0.75` and `win.setContentSize(1920, 1080)`) |
+| Screenshots captured at 1920×1080 CSS layout | `docs/screenshots/01-main-jupiter-light.png`, `02-compare-view.png`, `03-main-jupiter-dark.png`, `04-export-dialog.png` |
+| `npm run dist` | Portable EXE produced: `release/CSS-Palette-Creator-1.0.0-portable.exe` — 106.6 MB (111,771,979 bytes), unsigned |
+| `npm run smoke:packaged` | Pass — packaged `release/win-unpacked/CSS Palette Creator.exe`: `isPackaged: true`, version 1.0.0, loads from `resources/app.asar`, starts in Jupiter Light, edits persist to autosave |
+| `npm run smoke:portable` | Pass — real portable EXE (`release/CSS-Palette-Creator-1.0.0-portable.exe`) launched via CDP: loads from its temp extraction, starts in Jupiter Light, edits persist to autosave, no console errors |
+| Offline assertion | Every renderer request observed by E2E was a local `file://` URL; production CSP contains no `unsafe-eval` and no remote origins |
+| Portable EXE SHA-256 | `1B113A868D32A8C84CC56329642593D2BF9428EC04C03E27A7BD3240127453CE` |
+
+### 13.3 Milestone completion
+
+- **M1** — Electron/Vite/React/TypeScript scaffold, secure preload/IPC, bundled house style/fonts/logo, app shell, theme toggle, electron-builder config, Vitest/Playwright setup: complete.
+- **M2** — Colour engine (12 roles, conversions, contrast, 8 conventions with seeded PRNG, Light/Dark derivation, wheel shift), palette/randomise/wheel panels, unit tests: complete.
+- **M3** — Mock desktop preview, variation tabs, naming/validation, add/duplicate/delete/detach logic, Compare view, chrome-theme persistence: complete.
+- **M4** — Autosave/load with corrupt-file backup, project Save/Open, CSS export dialog + main-process writer + overwrite confirmation, About dialog, shortcuts: complete.
+- **M5** — Accessibility/focus trap, inline errors, app icon generation, docs screenshots, README, final regression run: complete.
+- **M6** — Version bumped to 1.0.0; portable EXE built and smoke-tested; screenshots/README/plan finalised; tag `v1.0.0`: complete.
+
+`release/` and build outputs remain untracked by git (see `.gitignore`); the built portable EXE stays in the local `release/` folder. The repository stays **private** until the user decides to make it public after their own testing.
