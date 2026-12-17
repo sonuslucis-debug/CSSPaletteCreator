@@ -2,7 +2,7 @@
 
 **Status:** Implemented and verified — v1.3.0 (2026-12-16; rotation locks, image/swatch theme extraction, click-to-select crosshair and individual swatch locks)
 **Date:** 2026-12-16
-**Repository:** https://github.com/sonuslucis-debug/CSS-Palette-Creator (private, MIT)
+**Repository:** https://github.com/sonuslucis-debug/CSSPaletteCreator (**public**, MIT; renamed from `CSS-Palette-Creator` on 2026-12-17, §18)
 
 ---
 
@@ -31,7 +31,7 @@
 ### Resolved auto-fill values
 
 - `<project-name>` = **CSS Palette Creator**
-- `<repo-name>` = **CSS-Palette-Creator** — the requested override "CSS Palette Creator" contains spaces, which GitHub does not allow, so it is slugged by replacing spaces with hyphens while keeping the requested capitals. (The folder-derived default would have been `css-palette-creator`.)
+- `<repo-name>` = **CSSPaletteCreator** — final repository slug (no hyphens/spaces). The requested override "CSS Palette Creator" contains spaces, which GitHub does not allow: v1.0–v1.3 were published as `CSS-Palette-Creator` (spaces replaced with hyphens), then on 2026-12-17 the repository was renamed to `CSSPaletteCreator` to remove the hyphens (§18). GitHub still refuses literal spaces (a PATCH to "CSS Palette Creator" normalises back to the hyphenated name), so joining the words is the closest valid slug. The folder-derived default would have been `css-palette-creator`.
 - `<model>` = **DeepSeek V4.1 Flash 1214**
 
 ---
@@ -477,7 +477,7 @@ Launch the built/dev Electron app via `_electron.launch`, each test on a fresh t
 | **M3 — Preview, variations & compare** | Mock desktop preview, variation tabs, naming, add/duplicate/delete/detach logic, Compare view, app-theme persistence | E2E scenarios 1–8 pass at 1920×1080 |
 | **M4 — Persistence & export** | Autosave/load with error handling; project Save/Open; CSS export modal + main-process writer; About dialog; keyboard shortcuts | E2E scenarios 9–12 pass; corrupt autosave fallback works |
 | **M5 — Polish & acceptance** | Accessibility/focus trap, error messages, icon generation, empty/edge cases, README screenshots + usage guide, full regression run | All unit + E2E tests green; acceptance checklist complete |
-| **M6 — Release build** | Version 1.0.0 portable EXE built and smoke-tested offline; tag `v1.0.0`; docs finalised | Portable EXE verified; release tagged; repo ready to make public when user approves |
+| **M6 — Release build** | Version 1.0.0 portable EXE built and smoke-tested offline; tag `v1.0.0`; docs finalised | Portable EXE verified; release tagged; repo made public on user approval (completed 2026-12-17, §18) |
 
 Each milestone ends with a Conventional Commit (or a small series) pushed to `main`, and a short progress summary to the user. No milestone starts without the previous milestone's exit criteria being met.
 
@@ -485,7 +485,7 @@ Each milestone ends with a Conventional Commit (or a small series) pushed to `ma
 
 ## 11. Assumptions, risks & mitigations
 
-- **Repo slug:** `CSS-Palette-Creator` is used because GitHub rejects spaces. If a different slug is wanted, rename the repo and update the remote before M1 commits.
+- **Repo slug:** final slug is `CSSPaletteCreator` (public since 2026-12-17, §18). v1.0–v1.3 used `CSS-Palette-Creator` because GitHub rejects spaces; the user later asked to lose the hyphens, so the repository and remote were renamed. The historical links in §13–§17 were updated to the new path.
 - **Unsigned Windows EXE:** no signing certificate is available, so SmartScreen may warn on first run. Documented in README; signing can be added later if a certificate is supplied.
 - **Electron size:** portable EXE will be roughly 100–120 MB; accepted as part of the Electron stack choice (fully self-contained, no runtime install).
 - **macOS:** config is included, but DMG builds/notarisation must be run and verified on a Mac later; not part of Windows v1 acceptance.
@@ -498,7 +498,7 @@ Each milestone ends with a Conventional Commit (or a small series) pushed to `ma
 
 - Initialised git on `main`.
 - Committed: questionnaire answers, this plan, README, MIT licence, `.gitignore`, supplied `style/` assets.
-- Created private GitHub repository `sonuslucis-debug/CSS-Palette-Creator` and pushed `main`.
+- Created private GitHub repository `sonuslucis-debug/CSS-Palette-Creator` and pushed `main` (renamed `sonuslucis-debug/CSSPaletteCreator` and made public on 2026-12-17, §18).
 - No application source code or dependencies scaffolded yet — that begins at M1 after plan approval.
 
 ---
@@ -540,7 +540,7 @@ All milestones were completed after plan approval. Final stack versions resolved
 - **M5** — Accessibility/focus trap, inline errors, app icon generation, docs screenshots, README, final regression run: complete.
 - **M6** — Version bumped to 1.0.0; portable EXE built and smoke-tested; screenshots/README/plan finalised; tag `v1.0.0`: complete.
 
-`release/` and build outputs remain untracked by git (see `.gitignore`); the built portable EXE stays in the local `release/` folder. The repository stays **private** until the user decides to make it public after their own testing.
+`release/` and build outputs remain untracked by git (see `.gitignore`); the built portable EXE stays in the local `release/` folder. The repository was kept **private** through v1.3.0 and made **public** on 2026-12-17 (§18).
 
 ---
 
@@ -577,7 +577,7 @@ Add a lock icon for colour rotation so that when the user shifts a palette aroun
 | `npm run dist` | `release/CSS-Palette-Creator-1.1.0-portable.exe` — **106.6 MB** (111,778,225 bytes), SHA-256 `1502CF9E247022CE3497F48C9F64D4B2F9AAB1BF30DBC108A3073937E02B3BB0` |
 | `npm run smoke:packaged` | **Pass** — version 1.1.0 packaged app loads, starts in Jupiter Light, edits persist |
 | `npm run smoke:portable` | **Pass** — portable 1.1.0 EXE launches via CDP, starts in Jupiter Light, edits persist, no console errors |
-| Release | Tag `v1.1.0` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSS-Palette-Creator/releases/tag/v1.1.0 |
+| Release | Tag `v1.1.0` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSSPaletteCreator/releases/tag/v1.1.0 |
 
 ---
 
@@ -613,7 +613,7 @@ Allow an image or flat colour swatch to be uploaded/pasted into the app and extr
 | `npm run dist` | `release/CSS-Palette-Creator-1.2.0-portable.exe` — **106.6 MB** (111,779,449 bytes), SHA-256 `EC490DB8FB5CE97145FE820A3CED4D5CC0C3FF3511C7E99AF7C481488ECD6EA9` |
 | `npm run smoke:packaged` | **Pass** — version 1.2.0 packaged app loads, starts in Jupiter Light, edits persist |
 | `npm run smoke:portable` | **Pass** — portable 1.2.0 EXE launches via CDP, starts in Jupiter Light, edits persist, no console errors |
-| Release | Tag `v1.2.0` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSS-Palette-Creator/releases/tag/v1.2.0 |
+| Release | Tag `v1.2.0` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSSPaletteCreator/releases/tag/v1.2.0 |
 
 ---
 
@@ -646,7 +646,7 @@ Allow an image or flat colour swatch to be uploaded/pasted into the app and extr
 | `npm run dist` | `release/CSS-Palette-Creator-1.2.1-portable.exe` — **106.6 MB** (111,782,465 bytes), SHA-256 `62A57D8F15CED0214A07EA6246B545DA968537444BF06310EA058DF1BF4E2D51` |
 | `npm run smoke:packaged` | **Pass** — version 1.2.1 packaged app loads, starts in Jupiter Light, edits persist |
 | `npm run smoke:portable` | **Pass** — portable 1.2.1 EXE launches via CDP, starts in Jupiter Light, edits persist, no console errors |
-| Release | Tag `v1.2.1` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSS-Palette-Creator/releases/tag/v1.2.1 |
+| Release | Tag `v1.2.1` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSSPaletteCreator/releases/tag/v1.2.1 |
 
 ---
 
@@ -680,4 +680,36 @@ The user requested individual swatch locks; the remaining nice-to-haves are defe
 | `npm run dist` | `release/CSS-Palette-Creator-1.3.0-portable.exe` — **106.6 MB** (111,781,938 bytes), SHA-256 `A64432EE4154C1D05ECCA360C720AEE5030B524AD18A6D3C5CE46DD2AE1F92F9` |
 | `npm run smoke:packaged` | **Pass** — version 1.3.0 packaged app loads, starts in Jupiter Light, edits persist |
 | `npm run smoke:portable` | **Pass** — portable 1.3.0 EXE launches via CDP, starts in Jupiter Light, edits persist, no console errors |
-| Release | Tag `v1.3.0` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSS-Palette-Creator/releases/tag/v1.3.0 |
+| Release | Tag `v1.3.0` + GitHub release with portable EXE asset: https://github.com/sonuslucis-debug/CSSPaletteCreator/releases/tag/v1.3.0 |
+
+---
+
+## 18. Repository rename and public release (2026-12-17)
+
+### 18.1 Request
+
+Rename the repository "CSS Palette Creator" to lose the hyphens, ensure all supporting documents are up to date, then make the repository public.
+
+### 18.2 Actions performed
+
+- **Rename:** GitHub rejects literal spaces and normalises `"CSS Palette Creator"` back to `CSS-Palette-Creator` (PATCH returned HTTP 422 "name same name"), so the hyphens were removed by joining the words: repository renamed via GitHub API to **`CSSPaletteCreator`** — https://github.com/sonuslucis-debug/CSSPaletteCreator. Local `origin` updated to `https://github.com/sonuslucis-debug/CSSPaletteCreator.git`.
+- **Visibility:** changed from private to **public** on 2026-12-17 (visibility-change consequences accepted). All tags (`v1.0.0`–`v1.3.0`) and releases remain attached; GitHub redirects the old `CSS-Palette-Creator` URLs to the new repository.
+- **Release asset:** the v1.3.0 asset keeps its build filename `CSS-Palette-Creator-1.3.0-portable.exe` (106.6 MB, SHA-256 `A64432EE4154C1D05ECCA360C720AEE5030B524AD18A6D3C5CE46DD2AE1F92F9`); no app code, binary, tag or release contents changed for the rename.
+- **Metadata:** repository description updated to cover palette creation from scratch, images or swatches, and discovery topics added.
+
+### 18.3 Documents updated
+
+- **`README.md`:** added the public repository source link, linked the download step directly to the v1.3.0 release under the new repository path, and refreshed the project summary to mention image/swatch palette creation.
+- **`PLAN.md`:** top repository line now shows the public `CSSPaletteCreator` URL; resolved auto-fill values and repo-slug notes explain the rename; §10/§11/§12/§13 status notes updated from "private / pending public" to the final public state; every release URL in §14–§17 points to the new repository path; this §18 added. Historical portable EXE filenames remain unchanged because those are build artefacts, not repository URLs.
+- **`app-specification-questionnaire.txt`:** status header records the rename/public release; answer 8.1 shows the new repository URL and rename explanation; answer 8.2 records that the repository was private initially and made public on 2026-12-17.
+
+### 18.4 Verification
+
+| Check | Result |
+|---|---|
+| Repository name / URL | `sonuslucis-debug/CSSPaletteCreator` — https://github.com/sonuslucis-debug/CSSPaletteCreator |
+| Visibility | Public (`isPrivate: false`) |
+| Default branch | `main`, local `main` tracking `origin/main` |
+| Releases preserved | `v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.2.1`, `v1.3.0` with portable EXE assets; latest `v1.3.0` reachable under the new URL |
+| Docs grep | No remaining old repository URL (`https://github.com/sonuslucis-debug/CSS-Palette-Creator`) in README/PLAN/questionnaire; only intentional historical slug/asset-name mentions remain |
+| Code/tests | No application source changed in this step; last verified v1.3.0: typecheck pass, 113 unit tests, 20 E2E tests, packaged/portable smoke pass |

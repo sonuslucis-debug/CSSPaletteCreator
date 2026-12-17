@@ -25,6 +25,7 @@ STATUS:  Answers confirmed with the assistant on 2026-12-16.
          v1.2.0 added image/swatch theme extraction (PLAN.md §15).
          v1.2.1 fixed image-crosshair selection to click-to-select (PLAN.md §16).
          v1.3.0 added individual swatch locks per Base/variation (PLAN.md §17).
+         Repository renamed CSSPaletteCreator and made public 2026-12-17 (PLAN.md §18).
 ====================================================================
 
 
@@ -268,18 +269,19 @@ STATUS:  Answers confirmed with the assistant on 2026-12-16.
 --------------------------------------------------------------------
 8.1 GitHub repository name? (defaults to <repo-name> from the project folder; override below if different)
 
-> https://github.com/sonuslucis-debug/CSS-Palette-Creator
+> https://github.com/sonuslucis-debug/CSSPaletteCreator
 
->User override: "CSS Palette Creator" (GitHub disallows spaces, so it
->is slugged to CSS-Palette-Creator; the auto-fill default would have
->been css-palette-creator).
+>User override: "CSS Palette Creator" (GitHub disallows spaces, so the
+>repository was initially published as CSS-Palette-Creator; renamed to
+>CSSPaletteCreator on 2026-12-17 to lose the hyphens, see PLAN.md §18.
 
 8.2 Repository visibility:
     [ ] Public
     [*] Private [Until fully tested]
 
 >
->Resolved: private initially.
+>Resolved: private initially; made public on 2026-12-17. Current
+>visibility: Public (https://github.com/sonuslucis-debug/CSSPaletteCreator).
 
 8.3 Your GitHub username or organisation (for the remote URL)?
 

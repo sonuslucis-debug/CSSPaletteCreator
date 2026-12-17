@@ -1,16 +1,16 @@
 # CSS Palette Creator
 
-A self-contained, offline Windows desktop app for designing CSS colour palettes from scratch, randomising them with colour conventions, rotating a whole palette around the colour wheel, previewing it on a mock desktop UI, comparing variations side by side, and exporting ready-to-use CSS custom properties.
+A self-contained, offline Windows desktop app for creating CSS colour palettes from scratch, images or flat colour swatches, randomising them with colour conventions, rotating palettes around the colour wheel, previewing them on a mock desktop UI, comparing variations side by side, and exporting ready-to-use CSS custom properties.
 
 ![CSS Palette Creator main window — Jupiter Light app chrome](docs/screenshots/01-main-jupiter-light.png)
 
-**Version 1.3.0** · Windows 10/11 portable EXE · Fully offline · MIT licence
+**Version 1.3.0** · Windows 10/11 portable EXE · Fully offline · MIT licence · [Source on GitHub](https://github.com/sonuslucis-debug/CSSPaletteCreator)
 
 ---
 
 ## Download and run
 
-1. Download `CSS-Palette-Creator-1.3.0-portable.exe` from the repository release assets (or build it locally with `npm run dist`, output goes to `release/`).
+1. Download `CSS-Palette-Creator-1.3.0-portable.exe` from the [v1.3.0 release](https://github.com/sonuslucis-debug/CSSPaletteCreator/releases/tag/v1.3.0) (or build it locally with `npm run dist`, output goes to `release/`).
 2. Double-click the EXE. It is fully portable: no installer, no admin rights and no runtime to install.
 3. The app opens in the **Jupiter Light** app chrome with the starter **Jupiter** theme and its **Base**, **Light** and **Dark** tabs.
 
